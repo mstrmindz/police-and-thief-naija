@@ -373,6 +373,8 @@ function fatal(msg) {
 let renderer;
 try {
     // No context MSAA: High quality anti-aliases in the composer's render target instead
+// One invalid pixel would be smeared across the screen by the bloom pass, so no material may output one
+THREE.ShaderChunk.opaque_fragment += '\nif (any(isnan(gl_FragColor.rgb)) || any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(0.0);\n';
     renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 } catch (e) {
     fatal('⚠️ WebGL is required to play.<br><span style="font-size:14px;color:#94a3b8">Turn on hardware acceleration or try another browser.</span>');
@@ -2032,7 +2034,11 @@ async function loadModels() {
     await Promise.all([
         group('characters', () => Promise.all(CHAR_FILES.flat().map(async (n) => {
             const sc = await load(n), arm = sc.getObjectByName('FPArm');
-            for (const m of meshesOf(sc)) m.material.color.setScalar(1.55); // occlusion is baked in, so lift the base
+            for (const { material: m } of meshesOf(sc)) {
+                m.color.setScalar(1.55); // occlusion is baked in, so lift the base
+                m.emissiveMap = m.map;   // a little fill light, so faces and dark uniforms still read against the sun
+                nightHooks.push((n) => m.emissive.setScalar(0.16 - 0.10 * n));
+            }
             for (const m of meshesOf(sc)) for (const t of [m.material.map, m.material.normalMap, m.material.roughnessMap]) if (t) t.anisotropy = ANISO;
             const armMesh = meshesOf(arm)[0];
             const fp = new THREE.Mesh(plainGeometry(armMesh, sc), armMesh.material);
@@ -3360,6 +3366,24 @@ function updateCamera(dt) {
 // ==========================================================================
 // Character animation & world markers
 // ==========================================================================
+// Joint angles in degrees over one stride, starting at heel strike: [phase, angle] keys, eased between
+const WALK = {
+    hip: [[0, 28], [0.1, 24], [0.3, 6], [0.5, -10], [0.6, -4], [0.75, 21], [0.87, 31], [1, 28]],
+    knee: [[0, 6], [0.12, 18], [0.3, 9], [0.45, 7], [0.6, 38], [0.72, 60], [0.85, 30], [0.95, 6], [1, 6]],
+    ankle: [[0, 0], [0.07, -6], [0.3, 6], [0.48, 11], [0.62, -16], [0.75, 0], [1, 0]],
+};
+const RUN = {
+    hip: [[0, 38], [0.15, 26], [0.35, -10], [0.45, -13], [0.6, 12], [0.75, 44], [0.87, 50], [1, 38]],
+    knee: [[0, 18], [0.13, 40], [0.33, 18], [0.45, 42], [0.6, 95], [0.7, 104], [0.83, 64], [0.95, 20], [1, 18]],
+    ankle: [[0, 4], [0.15, 22], [0.35, -20], [0.5, -10], [0.7, 4], [1, 4]],
+};
+function gait(keys, ph) {
+    ph -= Math.floor(ph);
+    let i = 1;
+    while (keys[i][0] < ph) i++;
+    const [p0, v0] = keys[i - 1], [p1, v1] = keys[i], t = (ph - p0) / (p1 - p0);
+    return lerp(v0, v1, t * t * (3 - 2 * t)) * Math.PI / 180;
+}
 function animateChar(c, dt) {
     const m = c.model, a = c.anim;
     a.down = clamp(a.down + (c.state === 'downed' ? dt : -dt) * 4, 0, 1);
@@ -3376,31 +3400,48 @@ function animateChar(c, dt) {
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
     const vf = -c.vel.x * sn - c.vel.z * cs, vs = c.vel.x * cs - c.vel.z * sn, vlen = Math.hypot(vf, vs) || 1;
     const speed = c.speedXZ, amp = clamp(speed / 5.5, 0, 1.4) * (1 - d) * (1 - air);
-    a.phase += dt * (4 + speed * 1.3) * (vf < -0.3 ? -1 : 1);
-    const fwdK = clamp(Math.abs(vf) / vlen, 0.3, 1), sideK = vs / vlen;
+    // Hips turn towards the direction of travel while the chest keeps aiming; past 100 degrees the legs run in reverse
+    let ang = speed > 0.3 ? Math.atan2(-vs, vf) : 0;
+    const back = Math.abs(ang) > 1.75;
+    if (back) ang -= Math.sign(ang) * Math.PI;
+    a.move = lerp(a.move || 0, clamp(speed / 1.6, 0, 1), 1 - Math.exp(-dt * 12));
+    a.turn = lerp(a.turn || 0, clamp(ang, -1, 1) * (1 - d), 1 - Math.exp(-dt * 10));
+    const run = clamp((speed - 2.2) / 2.6, 0, 1), go = a.move * (1 - d) * (1 - air), still = 1 - a.move;
+    a.phase += dt * speed / lerp(1.45, 2.35, run) * Math.PI * 2 * (back ? -1 : 1);
+    let reach = 0;
     m.legs.forEach(({ leg, knee, ankle }, i) => {
-        const ph = a.phase + i * Math.PI, sw = Math.sin(ph), lift = Math.max(0, -Math.cos(ph));
-        let tx = sw * 0.6 * amp * fwdK, tz = sw * 0.22 * amp * sideK, kx = lift * 1.05 * amp, ax = -sw * 0.25 * amp * fwdK;
+        const ph = a.phase / (Math.PI * 2) + i * 0.5, sw = Math.sin(a.phase + i * Math.PI), lift = Math.max(0, -Math.cos(a.phase + i * Math.PI));
+        const k = back ? 0.7 : 1, bent = back ? 0.12 : 0;
+        // Standing: left foot forward, weight low, feet flat. Moving: joint angles measured from people walking and running.
+        const fx = i ? 0.12 : -0.30, fk = i ? 0.20 : 0.30;
+        let tx = lerp(fx, -lerp(gait(WALK.hip, ph), gait(RUN.hip, ph), run) * k - bent, go);
+        let kx = lerp(fk, lerp(gait(WALK.knee, ph), gait(RUN.knee, ph), run) * k + bent * 1.6, go);
+        let ax = lerp(-fx - fk, -lerp(gait(WALK.ankle, ph), gait(RUN.ankle, ph), run) * k - bent * 0.6, go);
+        const pitch = tx + kx + ax; // sole angle, toes down is positive
+        reach = Math.max(reach, 0.45 * Math.cos(tx) + 0.43 * Math.cos(tx + kx) + 0.06 * Math.cos(pitch) + Math.max(0.14 * Math.sin(pitch), -0.07 * Math.sin(pitch)));
         tx = lerp(tx, i ? -0.3 : -0.65, air); kx = lerp(kx, i ? 0.7 : 1.2, air); ax = lerp(ax, -0.3, air);
-        tx = lerp(tx, -0.95 + sw * 0.3 * amp, cr); kx = lerp(kx, 1.78 + lift * 0.3 * amp, cr); ax = lerp(ax, -0.83, cr); tz *= 1 - cr * 0.5;
-        tx = lerp(tx, 0, d); kx = lerp(kx, 1.55, d); ax = lerp(ax, 0.45, d); tz *= 1 - d;
-        leg.rotation.set(tx, 0, tz + (i ? 0.03 : -0.03) * (1 - d));
+        tx = lerp(tx, -0.95 + (sw * 0.32 * go) + (i ? 0.12 : -0.12) * still, cr); kx = lerp(kx, 1.78 + lift * 0.35 * go, cr); ax = lerp(ax, -0.83 - sw * 0.2 * go, cr);
+        tx = lerp(tx, 0, d); kx = lerp(kx, 1.55, d); ax = lerp(ax, 0.45, d);
+        leg.rotation.set(tx, ((i ? -0.30 : 0.22) * still + (i ? -0.08 : 0.08) * go) * (1 - d), (i ? 0.07 * still + 0.02 : -0.07 * still - 0.02) * (1 - d));
         knee.rotation.x = kx;
         ankle.rotation.x = ax;
     });
-    const bob = Math.abs(Math.sin(a.phase)) * 0.035 * amp;
-    m.hips.position.y = lerp(lerp(lerp(HIP_Y - 0.01 + bob, HIP_Y - 0.06, air), CROUCH_HIP_Y, cr), DOWN_HIP_Y, d);
-    m.hips.rotation.y = Math.sin(a.phase) * 0.08 * amp * fwdK;
+    // Hips ride at whatever height plants the lower foot, plus a small flight phase when running
+    const bounce = Math.max(0, Math.sin(a.phase * 2 - 0.9)) * 0.045 * run * go;
+    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), CROUCH_HIP_Y, cr), DOWN_HIP_Y, d);
+    const stride = Math.sin(a.phase) * lerp(0.07, 0.13, run) * go;
+    m.hips.rotation.set(0, a.turn + stride + (m.blade || 0) * 0.45 * still * (1 - d), Math.cos(a.phase) * 0.035 * go);
     const pitch = c.pitch * (1 - d);
     const breathe = Math.sin(gameTime * 2.1 + c.seed) * 0.012;
-    const lean = a.sprint * 0.2 + cr * 0.22 + air * 0.1 - a.flinch * 0.2;
+    const lean = a.sprint * 0.16 + run * go * (back ? -0.03 : 0.07) + cr * 0.22 + air * 0.1 - a.flinch * 0.2;
     // The spine takes only a little of the aim pitch (less when crouched) so the head stays inside the hitbox
     const spinePitch = clamp(-pitch * 0.4, -0.3, 0.3) * (1 - 0.7 * cr);
     const blade = (m.blade || 0) * (1 - d);
-    m.spine.rotation.set(spinePitch + lean + breathe, blade - m.hips.rotation.y, 0);
-    m.head.rotation.set(-pitch * 0.3 - lean * 0.6, -blade, 0);
+    m.spine.rotation.set(spinePitch + lean + breathe, blade - m.hips.rotation.y - stride * 0.6, -m.hips.rotation.z - vs * 0.012 * go);
+    m.head.rotation.set(-pitch * 0.3 - lean * 0.7, -blade + stride * 0.6, 0);
     // Arms carry the rest of the aim pitch; sprinting carries the gun low, reloading dips it
-    let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + a.sprint * 0.55;
+    let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + a.sprint * 0.55 + Math.sin(a.phase * 2) * 0.022 * go;
+    armX -= 0.10 * Math.exp(-Math.max(0, gameTime - c.lastShotAt) * 16); // recoil
     let armZ = 0;
     if (c.reloadT > 0) { const k = Math.sin((1 - c.reloadT / WEAPONS[c.weapon].reload) * Math.PI); armX += k * 0.45; armZ = k * 0.25; }
     m.arms.rotation.set(armX, 0, armZ);

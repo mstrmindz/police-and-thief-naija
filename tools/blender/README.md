@@ -18,3 +18,7 @@ Vehicle material names map to materials in `shooter.html`.
 
 **Ground shadows:** `models/ground.webp` is baked from the finished map. If the layout in `shooter.html` changes, run
 `dump_map.js` in the browser, save the decoded result as `map.f32`, then `python bake_ground.py map.f32 ../../models/ground.webp`.
+
+**The human underneath:** characters are built over MakeHuman's base mesh, face targets and skin weights (`anatomy.py`), which are
+released as CC0 (public domain). To rebuild them, `git clone --depth 1 https://github.com/makehumancommunity/makehuman.git`, set
+`MAKEHUMAN` to its `makehuman/data` folder and `pip install libigl`. Faces are listed in `FACES` in `sculpt.py`.

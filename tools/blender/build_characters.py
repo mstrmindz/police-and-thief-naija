@@ -15,9 +15,45 @@ from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sculpt as S
 
-TRIS, ARM_TRIS, TEX, ARM_TEX = 9500, 2600, 1024, 512
+TRIS, HEAD_TRIS, ARM_TRIS, TEX, ARM_TEX = 13500, 5000, 3000, 1024, 512
 to_blender = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
 to_game = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
+
+
+SPLIT, SIDE = 1.505, .120     # head and neck are meshed separately, twice as finely; the pieces overlap by a centimetre beside the neck
+
+
+def clipped(layers, fn):
+    out = []
+    for l in layers:
+        c = S.Layer(l.name, (lambda p, f=l.fn: np.maximum(f(p), fn(p))), 0, l.rough, l.metal, l.cloth); c.color = l.color; out.append(c)
+    return out
+
+
+def open_seam(ob):
+    """Remove the flat caps left where a piece was cut, so they don't bend the shading."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    def cap(f):
+        c = f.calc_center_median()
+        if abs(c.x) < SIDE + .007 and abs(abs(c.z - SPLIT) - .005) < .002 and abs(f.normal.z) > .8: return True
+        return c.z > SPLIT - .007 and abs(abs(abs(c.x) - SIDE) - .005) < .002 and abs(f.normal.x) > .8
+    caps = [f for f in bm.faces if cap(f)]
+    bmesh.ops.delete(bm, geom=caps, context='FACES'); bm.to_mesh(ob.data); bm.free(); return ob
+
+
+def normals(ob, layers):
+    """Vertex normals; near the head seam they come from the sculpt so both pieces shade alike."""
+    me = ob.data; N = np.empty(len(me.vertices) * 3, np.float32); me.vertex_normals.foreach_get('vector', N); N = to_game(N.reshape(-1, 3)); P = verts(ob)
+    k = np.clip(1.5 - np.where(np.abs(P[:, 0]) > SIDE, np.hypot(np.abs(P[:, 0]) - SIDE, np.minimum(P[:, 1] - SPLIT, 0)), np.minimum(np.abs(P[:, 1] - SPLIT), np.where(P[:, 1] > SPLIT, SIDE - np.abs(P[:, 0]), 9))) / .014, 0, 1)[:, None] * (len(P) > 4000)
+    N = N * (1 - k) + S.gradient(layers, P, .004) * k
+    return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
+
+
+def joined(parts):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); return parts[0]
 
 
 def decimated(name, layers, lo, hi, h, tris):
@@ -33,7 +69,7 @@ def decimated(name, layers, lo, hi, h, tris):
     co = verts(ob)
     vg = ob.vertex_groups.new(name='reduce')
     hand = np.linalg.norm(S.mirror(co) - (S.WRIST + S.ARM_DIR * .06), axis=1) < .11
-    w = np.where(co[:, 1] > 1.56, .30, np.where(hand, .45, 1.0))
+    w = np.where(hi[1] - lo[1] < .5, np.where((co[:, 2] > .04) & (co[:, 1] < 1.72), .22, 1.0), np.where(hand, .35, 1.0))
     for val in np.unique(w):
         vg.add(np.nonzero(w == val)[0].tolist(), float(val), 'REPLACE')
     m = ob.modifiers.new('decimate', 'DECIMATE'); m.vertex_group = 'reduce'; m.vertex_group_factor = 1.0
@@ -104,7 +140,7 @@ def textures(ob, layers, paint, size, folder, tag):
     """Sample the sculpt at every texel: colour with soft occlusion, tangent-space normal, roughness/metalness."""
     me = ob.data
     P = verts(ob)
-    N = np.empty(len(me.vertices) * 3, np.float32); me.vertex_normals.foreach_get('vector', N); N = to_game(N.reshape(-1, 3))
+    N = normals(ob, layers)
     T, U = tri_verts(me), uvs(me)[loops(me)]
     pos = np.zeros((size, size, 3), np.float32); nor = pos.copy(); tan = pos.copy(); bit = pos.copy(); got = np.zeros((size, size), bool)
     for t, uv in zip(T, U):
@@ -140,6 +176,8 @@ def textures(ob, layers, paint, size, folder, tag):
     col = np.clip(col, 0, 1) * (.42 + .58 * ao)[:, None]
     weave = lambda q: .00016 * (np.sin(q[:, 0] * 2100 + q[:, 2] * 900) + np.sin(q[:, 1] * 2300)) + .00035 * S.noise(q, 330, 14)
     nd = S.gradient(layers, p, .0010, weave); n = unit(n * (1 - cloth[:, None] * .5) + nd * cloth[:, None] * .5)
+    eye = names == 'eyes'                                                    # lids would roughen the eyeball's own normals
+    if eye.any(): n[eye] = unit(S.mirror(p[eye]) - S.B['eye']) * np.stack([np.sign(p[eye, 0]), np.ones(eye.sum()), np.ones(eye.sum())], 1)
     back = (n * n0).sum(1) < .15; n[back] = n0[back]
     t = unit(tan[got] - n0 * (tan[got] * n0).sum(1, keepdims=True)); hand = np.sign((np.cross(n0, t) * bit[got]).sum(1, keepdims=True)); b = np.cross(n0, t) * hand
     ts = np.stack([(n * t).sum(1), (n * b).sum(1), np.maximum((n * n0).sum(1), .1)], 1); ts = unit(ts)
@@ -190,26 +228,50 @@ def skeleton():
     return arm
 
 
-def weights(p, edges):
-    q = S.mirror(p); y = p[:, 1]; right = p[:, 0] > 0; st = S.step
-    d = q - S.SHOULDER; u = d @ S.ARM_DIR; r = np.sqrt(np.maximum((d * d).sum(1) - u * u, 0))
-    arm = st(-.055, .060, u) * st(.135, .085, r); arm[u > .16] = np.maximum(arm[u > .16], (r[u > .16] < .14))
-    el = st(S.UPPER - .045, S.UPPER + .045, u); ha = st(S.UPPER + S.FORE - .022, S.UPPER + S.FORE + .016, u)
-    leg = st(.965, .860, y); leg = np.where(q[:, 0] < .02, leg * st(.93, .88, y), leg); leg *= y < 1.0
-    kn = st(S.KNEE_Y + .055, S.KNEE_Y - .055, y); an = st(.135, .075, y)
-    sp = st(.985, 1.075, y); hd = st(1.545, 1.610, y) * st(.16, .12, q[:, 0])
-    W = {}
-    body = 1 - arm
-    W['head'] = body * hd; W['spine'] = body * (1 - hd) * sp
-    low = body * (1 - hd) * (1 - sp); W['hips'] = low * (1 - leg)
-    for t, side in (('L', ~right), ('R', right)):
-        W['leg' + t] = low * leg * (1 - kn) * side; W['knee' + t] = low * leg * kn * (1 - an) * side; W['ankle' + t] = low * leg * kn * an * side
-        W['shoulder' + t] = arm * (1 - el) * side; W['elbow' + t] = arm * el * (1 - ha) * side; W['hand' + t] = arm * el * ha * side
-    names = list(W); M = np.stack([W[n] for n in names], 1).astype(np.float32)
+# MakeHuman bone -> game bones. The shoulder girdle is shared with the chest so raised arms don't balloon.
+def share(b):
+    side = {'L': 'R', 'R': 'L'}.get(b[-1]) if b[-2:-1] == '.' else None     # the game's R bones are on +x, MakeHuman's L
+    n = b.split('.')[0]
+    if n.startswith(('neck', )): return {'neck01': {'spine': .7, 'head': .3}, 'neck02': {'spine': .35, 'head': .65}}.get(n, {'head': 1})
+    if n in ('root', 'pelvis', 'spine05'): return {'hips': 1}
+    if n == 'spine04': return {'hips': .5, 'spine': .5}
+    if n.startswith(('spine', 'breast')): return {'spine': 1}
+    if n == 'clavicle': return {'spine': 1}
+    if n == 'shoulder01': return {'spine': .55, 'shoulder' + side: .45}
+    if n.startswith('upperarm'): return {'shoulder' + side: 1}
+    if n == 'lowerarm02': return {'elbow' + side: .8, 'hand' + side: .2}
+    if n.startswith('lowerarm'): return {'elbow' + side: 1}
+    if n.startswith(('wrist', 'metacarpal', 'finger')): return {'hand' + side: 1}
+    if n.startswith('upperleg'): return {'leg' + side: 1}
+    if n.startswith('lowerleg'): return {'knee' + side: 1}
+    if n.startswith(('foot', 'toe')): return {'ankle' + side: 1}
+    return {'head': 1}
+
+
+def weights(p, edges, layer):
+    """Skin weights from the human underneath; rigid gear follows one bone."""
+    from scipy.spatial import cKDTree
+    H = S.B['human']; names = [b for b in bones() if b != 'arms']; base = np.zeros((len(H.v), len(names)), np.float32)
+    for b, (i, w) in H.bones.items():
+        for n, k in share(b).items(): base[i, names.index(n)] += w * k
+    body = np.unique(H.f); dist, near = cKDTree(H.v[body]).query(p, k=6)
+    k = 1 / (dist + .004) ** 2; M = (base[body][near] * k[..., None]).sum(1); M /= M.sum(1, keepdims=True) + 1e-9
+    only = lambda mask, *want: np.where(mask[:, None], np.array([[1.0 / len(want) if n in want else 0 for n in names]], np.float32), M)
+    M = only(np.isin(layer, ['vest', 'pouch', 'radio', 'collar', 'cord', 'chain', 'strap', 'bag']), 'spine')
+    up = (S.step(1.53, 1.63, p[:, 1]) * (layer == 'hood') * (p[layer == 'hood', 1].max(initial=0) > 1.7))[:, None]   # a worn hood turns with the head
+    M = np.where((layer == 'hood')[:, None], np.array([[n == 'head' for n in names]]) * up + np.array([[n == 'spine' for n in names]]) * (1 - up), M).astype(np.float32)
+    M = only(np.isin(layer, ['cap', 'peak', 'badge', 'visor', 'shades', 'eyes', 'hair', 'mask']), 'head')
+    M = only(np.isin(layer, ['belt', 'buckle']), 'hips')
+    foot = np.isin(layer, ['boot', 'sole'])
+    for t, side in (('L', p[:, 0] < 0), ('R', p[:, 0] > 0)):
+        a = S.step(.15, .085, p[:, 1]) * (foot & side); a = a[:, None]
+        one = lambda b: np.array([[n == b for n in names]], np.float32)
+        M = np.where((foot & side)[:, None], one('ankle' + t) * a + one('knee' + t) * (1 - a), M)
+    rigid = np.isin(layer, ['pouch', 'radio', 'cap', 'peak', 'badge', 'visor', 'shades', 'eyes', 'belt', 'buckle', 'hood', 'collar', 'chain', 'cord', 'bag'])
     deg = np.bincount(edges.ravel(), minlength=len(p))[:, None]
-    for _ in range(3):
+    for _ in range(4):
         acc = np.zeros_like(M); np.add.at(acc, edges[:, 0], M[edges[:, 1]]); np.add.at(acc, edges[:, 1], M[edges[:, 0]])
-        M = M * .5 + acc / np.maximum(deg, 1) * .5
+        M = np.where(rigid[:, None], M, M * .5 + acc / np.maximum(deg, 1) * .5)
     top = np.sort(M, 1)[:, -4][:, None]; M[M < np.maximum(top, .02)] = 0
     return names, M / M.sum(1, keepdims=True)
 
@@ -218,8 +280,9 @@ def main(name, out):
     import time; t0 = time.time(); log = lambda s: print(f'{time.time() - t0:5.0f}s {s}', flush=True)
     tmp = f'{out}/.tmp'; os.makedirs(tmp, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    layers, paint, _ = S.VARIANTS[name]()
-    body = decimated('Body', layers, (-.72, -.02, -.24), (.72, 1.86, .24), .0032, TRIS)
+    layers, paint, _ = S.build(name)
+    body = joined([open_seam(o) for o in (decimated('Body', clipped(layers, lambda p: np.minimum(p[:, 1] - SPLIT - .005, SIDE - .005 - np.abs(p[:, 0]))), (-.72, -.02, -.24), (.72, 1.64, .24), .0034, TRIS - HEAD_TRIS),
+                   decimated('Head', clipped(layers, lambda p: np.maximum(SPLIT - .005 - p[:, 1], np.abs(p[:, 0]) - SIDE - .005)), (-.17, 1.47, -.20), (.17, 1.86, .20), .0017, HEAD_TRIS))])
     log('body mesh'); unwrap(body, 2.6); log('unwrapped'); material(body, textures(body, layers, paint, TEX, tmp, name), name)
     bpy.ops.object.select_all(action='DESELECT')
     log('body textured')
@@ -236,10 +299,12 @@ def main(name, out):
 
     rig = skeleton()
     e = np.empty(len(body.data.edges) * 2, np.int32); body.data.edges.foreach_get('vertices', e)
-    names, M = weights(verts(body), e.reshape(-1, 2))
+    co = verts(body); lay = np.array([l.name for l in layers])[S.eval_layers(layers, co).argmin(0)]
+    names, M = weights(co, e.reshape(-1, 2), lay)
     for j, n in enumerate(names):
         g = body.vertex_groups.new(name=n)
         for i in np.nonzero(M[:, j])[0]: g.add([int(i)], float(M[i, j]), 'REPLACE')
+    body.data.normals_split_custom_set_from_vertices(to_blender(normals(body, layers)).tolist())
     body.parent = rig; body.modifiers.new('Rig', 'ARMATURE').object = rig
     os.makedirs(f'{out}/source', exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb', export_format='GLB', export_image_format='WEBP', export_image_quality=82,
