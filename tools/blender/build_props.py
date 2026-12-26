@@ -90,7 +90,7 @@ class Model:
         self.lathe([(s * o, k) for o, k in ((w * .1, q), (w * .47, q), (w * .40, q * .86), (w * .22, q * .55), (w * .30, q * .28), (w * .52, q * .20), (w * .52, .01))], x, y, z, rim, n)
 
     def ball(self, x, y, z, rx, ry, rz, m, n=14):
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=n, v_segments=max(6, n // 2), radius=1)
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=n, v_segments=max(6, n // 2) if n > 8 else 4, radius=1)
         for v in bm.verts: v.co = (x + v.co.x * rx, -z + v.co.y * rz, y + v.co.z * ry)
         return self.finish(bm, m, 0)
 
@@ -101,11 +101,23 @@ class Model:
             for mod in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=mod.name)
             if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
             o.data.uv_layers[0].name = 'UVMap'
-            o.data.uv_layers[0].data.foreach_set('uv', [0.0] * (2 * len(o.data.loops)))   # untextured: shared UVs let vertices weld
+            project(o.data)
         bpy.ops.object.join(); ob = bpy.context.object; ob.name = self.name; ob.data.name = self.name
         bpy.ops.object.modifier_add(type='TRIANGULATE'); bpy.ops.object.modifier_apply(modifier=ob.modifiers[0].name)
         print('  ', self.name, len(ob.data.polygons), 'triangles')
         return ob
+
+
+TILE = {}   # material -> metres per texture repeat, for materials that carry a texture in the game
+
+
+def project(me):
+    """Box-mapped UVs in metres for textured materials; a single shared UV for plain ones, so vertices can weld."""
+    t = TILE.get(me.materials[0].name); uv = me.uv_layers[0].data
+    for p in me.polygons:
+        n = [abs(c) for c in p.normal]; a = (1, 2) if n[0] >= max(n[1], n[2]) else (0, 2) if n[1] >= n[2] else (0, 1)
+        for i in p.loop_indices:
+            c = me.vertices[me.loops[i].vertex_index].co; uv[i].uv = (c[a[0]] / t, c[a[1]] / t) if t else (0, 0)
 
 
 def rounded(pts, r, seg=4):
@@ -369,12 +381,33 @@ def blackmaria():
     return g.done()
 
 
-out = sys.argv[1]; os.makedirs(f'{out}/source', exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, fns in (('guns', (rifle, shotgun, pistol)), ('vehicles', (danfo, car, keke, okada, brt, blackmaria))):
-    obs = [f() for f in fns]
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in obs: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb', export_format='GLB', use_selection=True, export_yup=True)
-    print(name, os.path.getsize(f'{out}/{name}.glb') // 1024, 'KB')
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f'{out}/source/props.blend'), compress=True)
+def truck():
+    """Tractor unit and flatbed; the container on the back is a separate model. Same boxes as the collider."""
+    g = Model('truck')
+    g.prism([(6.60, .62), (6.62, 1.30), (6.52, 1.72), (6.22, 2.72), (6.02, 2.90), (4.62, 2.92), (4.24, 2.80), (4.22, .62)], -1.22, 1.22, 'paint', .07, lerp_at([(.6, 1), (1.7, 1), (2.9, .93)]), (1.72,), 3)
+    zf = lerp_at([(1.72, 6.52), (2.72, 6.22)]); hw = lerp_at([(1.7, 1.22), (2.9, 1.135)])
+    g.slab([(-1.04, 1.78), (1.04, 1.78), (.98, 2.62), (-.98, 2.62)], face(zf), .02, 'glass', r=.10); g.box(0, 1.16, 6.62, 1.7, .62, .05, 'black', .03)
+    for i in range(6): g.box(0, .92 + i * .095, 6.655, 1.6, .03, .02, 'chrome', .006)
+    g.box(0, .58, 6.58, 2.44, .36, .22, 'black', .05); g.box(0, 2.98, 6.1, 1.9, .10, .30, 'black', .03)
+    for s in (-1, 1):
+        S = side(hw, s); g.slab([(5.0, 1.80), (6.14, 1.80), (5.98, 2.56), (5.0, 2.56)], S, .02, 'glass', r=.06)
+        for z in (4.92, 6.16): g.slab([(z - .006, .8), (z + .006, .8), (z + .006, 2.6), (z - .006, 2.6)], S, .005, 'black', r=.002)
+        lamp(g, s * .98, .92, 6.62, .30, .22, 'lampGlow'); g.path([(s * 1.16, 2.4, 6.2), (s * 1.42, 2.42, 6.42)], .016, 'black'); g.box(s * 1.44, 2.06, 6.42, .07, .60, .22, 'black', .03)
+        g.wheel(s * 1.05, .5, 5.6, .5, .30, 'metal', 26); g.box(s * 1.02, .72, 4.75, .34, .10, .5, 'metal', .02); g.tube((s * .95, .72, 3.3), (s * .95, .72, 4.1), .27, 'chrome', n=18)
+        for z in (-3.5, -4.6): g.wheel(s * 1.08, .5, z, .5, .30, 'metal', 26); g.wheel(s * .74, .5, z, .5, .26, 'metal', 20)
+        g.box(s * .5, 1.02, -.8, .14, .34, 9.3, 'black', .02); g.box(s * 1.20, 1.28, -.8, .08, .22, 9.4, 'paint', .02); lamp(g, s * 1.0, 1.05, -5.48, .26, .14, 'lightRed', -1)
+        for i in range(6): g.box(s * 1.243, 1.28, -5 + i * 1.7, .01, .10, .5, 'lightRed' if i % 2 else 'white', .002)
+    g.box(0, 1.32, -.8, 2.4, .14, 9.4, 'metal', .02); g.box(0, .52, -5.45, 2.2, .14, .10, 'metal', .03); g.tube((1.0, 1.0, 4.05), (1.0, 3.05, 4.05), .07, 'chrome', n=14)
+    return g.done()
+
+
+if __name__ == '__main__':
+    out = sys.argv[1]; os.makedirs(f'{out}/source', exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, fns in (('guns', (rifle, shotgun, pistol)), ('vehicles', (danfo, car, keke, okada, brt, blackmaria, truck))):
+        obs = [f() for f in fns]
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in obs: o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb', export_format='GLB', use_selection=True, export_yup=True)
+        print(name, os.path.getsize(f'{out}/{name}.glb') // 1024, 'KB')
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f'{out}/source/props.blend'), compress=True)

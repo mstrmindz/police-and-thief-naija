@@ -12,5 +12,9 @@ Vehicle material names map to materials in `shooter.html`.
     pip install bpy numpy scipy scikit-image pillow
     python build_characters.py police_cap build     # one per variant in sculpt.py
     python build_props.py build                     # guns and vehicles
+    python build_env.py build                       # market, shops, street and bridge
     npm i @gltf-transform/cli
     ./pack.sh build ../../models
+
+**Ground shadows:** `models/ground.webp` is baked from the finished map. If the layout in `shooter.html` changes, run
+`dump_map.js` in the browser, save the decoded result as `map.f32`, then `python bake_ground.py map.f32 ../../models/ground.webp`.

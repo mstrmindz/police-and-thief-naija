@@ -343,7 +343,8 @@ const GRAVITY = 20, JUMP_V = 8.4; // ~1.75 m jump; ledges up to ~2.9 m are climb
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
-const rand = (a, b) => a + Math.random() * (b - a);
+let rng = Math.random; // swapped for a seeded one while the map is built, so Oshodi has one fixed layout
+const rand = (a, b) => a + rng() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
 const wrapAngle = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const turnToward = (cur, want, max) => cur + clamp(wrapAngle(want - cur), -max, max);
@@ -569,7 +570,7 @@ const texConcrete = makeTex(256, 256, (g, w, h) => {
     blotches(g, w, h, 5, 'rgba(50,45,35,.18)', 10, 40);
 });
 // One wall tile = 2 bays × 2 floors (8 m × 6.6 m). Returns the paint/window texture and a lit-window map for night.
-function wallTex(base, seed) {
+function wallTex(base, seed, plain = false) {
     const R = mulberry32(seed);
     const lit = [];
     const map = makeTex(512, 512, (g, w, h) => {
@@ -581,6 +582,10 @@ function wallTex(base, seed) {
             const gr = g.createLinearGradient(0, y0, 0, y0 + 256);
             gr.addColorStop(0, 'rgba(0,0,0,.06)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(50,30,10,.2)');
             g.fillStyle = gr; g.fillRect(x0, y0, 256, 256);
+            if (plain) { // windows are modelled; keep only the rain streaks below the sills
+                g.fillStyle = 'rgba(70,45,20,.10)'; for (let i = 0; i < 7; i++) g.fillRect(x0 + 50 + i * 22 + R() * 10, y0 + 190, 3 + R() * 8, 20 + R() * 46);
+                continue;
+            }
             g.fillStyle = '#d9d3c5'; g.fillRect(x0 + 56, y0 + 54, 144, 134);
             const gl = g.createLinearGradient(0, y0 + 60, 0, y0 + 182);
             gl.addColorStop(0, '#3a4a57'); gl.addColorStop(1, '#1a2229');
@@ -607,7 +612,7 @@ function wallTex(base, seed) {
             lit.push(R() < 0.45 ? 1 : 0);
         }
     });
-    const emissive = makeTex(512, 512, (g, w, h) => {
+    const emissive = plain ? null : makeTex(512, 512, (g, w, h) => {
         g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
         let k = 0;
         for (let fy = 0; fy < 2; fy++) for (let fx = 0; fx < 2; fx++) {
@@ -808,6 +813,7 @@ const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.8
 const decal = (o) => std(Object.assign({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, o));
 const N = (tex, k) => ({ normalMap: normalFrom(tex, k), normalScale: new THREE.Vector2(0.8, 0.8) });
 const nConcrete = N(texConcrete, 2.5);
+const WALL_COLORS = ['#d8c8a6', '#b7cdb2', '#e3b9a7', '#a9c3d8', '#e8d47c', '#cbc6bf', '#e8e2d4'];
 const M = {
     asphalt: std({ map: texAsphalt, roughness: 0.95, ...N(texAsphalt, 3) }),
     paving: decal({ map: texPaving, roughness: 0.92, ...N(texPaving, 4) }),
@@ -819,10 +825,14 @@ const M = {
     barrier: std({ map: texBarrier }),
     paint: decal({ color: 0xe8e8e2, roughness: 0.7 }),
     paintY: decal({ color: 0xf2c200, roughness: 0.7 }),
-    walls: ['#d8c8a6', '#b7cdb2', '#e3b9a7', '#a9c3d8', '#e8d47c', '#cbc6bf', '#e8e2d4'].map((c, i) => {
+    walls: WALL_COLORS.map((c, i) => {
         const t = wallTex(c, 31 + i * 17);
         return std({ map: t.map, ...N(t.map, 2.5), emissive: 0xffffff, emissiveMap: t.emissive, emissiveIntensity: 0 });
     }),
+    plaster: [], // the same wall colours without painted windows, made when the Blender buildings load
+    contPaint: [0xc4442f, 0x3f77ad, 0x3a8f58, 0xe08a30, 0x80858c].map((c) => std({ color: c, roughness: 0.62, metalness: 0.2 })),
+    winLit: std({ color: 0x3a3020, roughness: 0.3, emissive: 0xffc878, emissiveIntensity: 0 }),
+    shopIn: std({ color: 0x4a3c30, emissive: 0xffc890, emissiveIntensity: 0 }),
     shop: std({ map: texShop, ...N(texShop, 2), emissive: 0xffffff, emissiveMap: texShopLit, emissiveIntensity: 0 }),
     roof: std({ map: texRust, roughness: 0.7, metalness: 0.25, ...N(texRust, 4) }),
     roofSlab: std({ map: texConcrete, color: 0xb7b0a3, ...nConcrete }),
@@ -876,6 +886,8 @@ for (const k of ['pothole', 'puddle', 'manhole', 'pool']) M[k].userData.noShadow
 nightHooks.push((n) => {
     for (const m of M.walls) m.emissiveIntensity = n * 1.1;
     M.shop.emissiveIntensity = n * 0.9;
+    M.winLit.emissiveIntensity = n * 0.7;
+    M.shopIn.emissiveIntensity = n * 0.22;
     M.sign.emissiveIntensity = 0.12 + n * 0.9;
     M.lampGlow.color.setRGB(1, 0.92, 0.75).multiplyScalar(1 + n * 4);
     M.pool.opacity = n;
@@ -916,10 +928,27 @@ function localMatrix(F, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) {
     const local = new THREE.Matrix4().compose(_cv.set(x, y, z), _cq.setFromEuler(_ce.set(rx, ry, rz, 'YXZ')), _cs.set(s, s, s));
     return new THREE.Matrix4().multiplyMatrices(F, local);
 }
-function addGeo(geo, mat, matrix) {
+// Static geometry is merged per material and per 50 m tile, so tiles behind the camera are skipped.
+// Every vertex carries a colour: white, or the soft corner shading baked in Blender.
+// Plain untextured materials share one material, with their colour moved into the vertices: far fewer draw calls.
+const FLAT = std({ roughness: 0.72, metalness: 0.08 }), FLAT_DS = std({ roughness: 0.78, side: THREE.DoubleSide });
+const GLOSSY = new Set([M.glass, M.chrome, M.brt, M.danfo, M.navy, M.puddle, M.manhole, ...M.car, ...M.okada]);
+const canFlatten = (m) => m.isMeshStandardMaterial && !m.map && !m.polygonOffset && !GLOSSY.has(m) && m.emissive.getHex() === 0 && m !== M.skyline;
+const detailMeshes = []; // small goods, hidden beyond a distance: [mesh, x, z]
+function addGeo(geo, mat, matrix, { shadow = true, near = false, twoSided = false } = {}) {
     geo.applyMatrix4(matrix);
-    if (!batches.has(mat)) batches.set(mat, []);
-    batches.get(mat).push(geo);
+    if (!geo.attributes.color) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+    if (canFlatten(mat)) {
+        const a = geo.attributes.color.array, c = mat.color;
+        for (let i = 0; i < a.length; i += 3) { a[i] *= c.r; a[i + 1] *= c.g; a[i + 2] *= c.b; }
+        mat = twoSided || mat.side === THREE.DoubleSide ? FLAT_DS : FLAT;
+    }
+    geo.computeBoundingBox();
+    const b = geo.boundingBox, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+    const tile = near ? `near${Math.round(cx / 25)},${Math.round(cz / 25)}` : Math.abs(cx) > 85 || Math.abs(cz) > 60 ? 'far' : `${Math.round(cx / 50)},${cz > 0 ? 1 : 0}`;
+    const cast = shadow && !mat.userData.noShadow, key = `${mat.id}|${tile}|${cast}`;
+    if (!batches.has(key)) batches.set(key, { mat, cast, near, geos: [] });
+    batches.get(key).geos.push(geo);
 }
 function addSolid(matrix, w, h, d, nav = true) {
     const p = new V3(), q = new THREE.Quaternion(), s = new V3();
@@ -961,17 +990,19 @@ function box(F, x, y, z, w, h, d, mat, o = {}) {
     if (o.solid !== false) addSolid(m, w, h, d, o.nav !== false);
 }
 function deco(F, geo, mat, x, y, z, o = {}) {
-    addGeo(geo.clone(), mat, localMatrix(F, x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.s || 1));
+    addGeo(geo.clone(), mat, localMatrix(F, x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.s || 1), { shadow: o.shadow !== false });
 }
 function flushBatches() {
-    for (const [mat, geos] of batches) {
+    for (const { mat, cast, near, geos } of batches.values()) {
         const merged = mergeGeometries(geos, false);
         geos.forEach((g) => g.dispose());
+        mat.vertexColors = true;
         const mesh = new THREE.Mesh(merged, mat);
-        mesh.castShadow = !mat.userData.noShadow;
+        mesh.castShadow = cast;
         mesh.receiveShadow = true;
         mesh.matrixAutoUpdate = false;
         scene.add(mesh);
+        if (near) { merged.computeBoundingSphere(); detailMeshes.push([mesh, merged.boundingSphere.center.x, merged.boundingSphere.center.z]); }
     }
     batches.clear();
 }
@@ -1022,6 +1053,11 @@ function lightPool(x, z, r) {
 
 // --- Props ---------------------------------------------------------------
 function goods(F, x, y, z, w, d, R) {
+    if (HAS_ENV()) {
+        const n = Math.max(1, Math.floor(w / 0.95));
+        for (let i = 0; i < n; i++) if (R() < 0.92) put(F, pick(GOODS, R), x + (i - (n - 1) / 2) * w / n, y, z, { ry: (R() < 0.5 ? Math.PI : 0) + (R() - 0.5) * 0.2, shadow: false, near: true });
+        return;
+    }
     const n = 3 + Math.floor(R() * 4);
     for (let i = 0; i < n; i++) {
         const gx = x + (R() - 0.5) * (w - 0.3), gz = z + (R() - 0.5) * (d - 0.3), kind = R();
@@ -1038,6 +1074,15 @@ function goods(F, x, y, z, w, d, R) {
 }
 function umbrellaStall(x, z, R) {
     const F = frame(x, 0, z, (R() - 0.5) * 0.3);
+    if (HAS_ENV()) {
+        const col = pick(M.umbrellas, R);
+        box(F, 0, 0.45, 0, 2.0, 0.9, 1.1, null);
+        put(F, 'stall', 0, 0, 0, { paint: pick(M.umbrellas, R), ry: z > 0 ? Math.PI : 0 });
+        goods(F, 0, 0.9, 0, 1.9, 0.9, R);
+        put(F, 'umbrella', 0.3, 0, -0.25, { paint: col, ry: R(), rz: (R() - 0.5) * 0.08 });
+        if (R() < 0.6) put(F, 'stool', -0.6, 0, -1.0, { paint: pick([M.plastic, M.plasticR], R), ry: R() });
+        return;
+    }
     box(F, 0, 0.45, 0, 2.0, 0.9, 1.1, M.wood, { uv: [1.2, 1.2] });
     goods(F, 0, 0.9, 0, 1.8, 0.9, R);
     deco(F, PG.pole, M.metal, 0.3, 1.25, -0.25);
@@ -1046,6 +1091,20 @@ function umbrellaStall(x, z, R) {
 }
 function tarpBlock(cx, cz, len, R) {
     const F = frame(cx, 0, cz);
+    if (HAS_ENV()) { // same colliders as below, one modelled 10 m block
+        for (const s of [-1, 1]) {
+            box(F, 0, 0.5, s * 1.7, len, 1.0, 1.0, null);
+            for (let i = 0; i < 4; i++) goods(F, -3.75 + i * 2.5, 1.0, s * 1.7, 2.2, 0.8, R);
+        }
+        box(F, 0, 1.1, 0, len, 2.2, 0.3, null);
+        for (const x of [-len / 2, len / 2]) for (const s of [-1, 1]) box(F, x, 1.4, s * 2.55, 0.12, 2.8, 0.12, null);
+        put(F, 'market', 0, 0, 0, { paint: pick(M.tarps, R) });
+        const bx = (R() < 0.5 ? -1 : 1) * (len / 2 + 0.7);
+        box(F, bx, 0.25, -0.6, 0.75, 0.5, 0.45, null, { ry: 0.2 });
+        put(F, 'bag', bx, 0, -0.6, { ry: 0.2 });
+        put(F, 'bag', bx, 0.49, -0.52, { ry: -0.3, s: 0.9 });
+        return;
+    }
     for (const s of [-1, 1]) {
         box(F, 0, 0.5, s * 1.7, len, 1.0, 1.0, M.wood, { uv: [1.5, 1] });
         for (let x = -len / 2 + 1; x < len / 2 - 0.5; x += 2.2) goods(F, x, 1.0, s * 1.7, 2, 0.8, R);
@@ -1061,12 +1120,23 @@ function tarpBlock(cx, cz, len, R) {
 }
 function container(x, z, ry, mat, y = 0) {
     const F = frame(x, y, z, ry);
+    if (HAS_ENV()) {
+        box(F, 0, 1.3, 0, 6.06, 2.6, 2.44, null);
+        put(F, 'container', 0, 0, 0, { paint: M.contPaint[M.containers.indexOf(mat)] });
+        return;
+    }
     box(F, 0, 1.3, 0, 6.06, 2.6, 2.44, mat, { uv: [3, 2.6] });
     box(F, 3.04, 1.3, 0, 0.04, 2.5, 2.3, M.metal, { solid: false });
 }
 function kiosk(x, z, ry, R) {
     const F = frame(x, 0, z, ry);
     const col = pick([M.plastic, M.plasticR, M.keke, M.genYellow], R);
+    if (HAS_ENV()) {
+        box(F, 0, 1.1, 0, 2.4, 2.2, 2.0, null);
+        put(F, 'kiosk', 0, 0, 0, { paint: col });
+        deco(F, signGeo(2.2, 0.32, pick([SIGN_ID['POS'], SIGN_ID['RECHARGE CARD'], SIGN_ID['PURE WATER']], R)), M.sign, 0, 2.08, 1.02);
+        return;
+    }
     box(F, 0, 1.1, 0, 2.4, 2.2, 2.0, col);
     box(F, 0, 2.3, 0.25, 2.8, 0.12, 2.6, M.roof, { solid: false });
     deco(F, signGeo(2.2, 0.32, pick([SIGN_ID['POS'], SIGN_ID['RECHARGE CARD'], SIGN_ID['PURE WATER']], R)), M.sign, 0, 1.9, 1.01);
@@ -1123,7 +1193,9 @@ function blackMaria(x, z, ry) {
 }
 function generator(x, z, ry, R) {
     const F = frame(x, 0, z, ry);
-    box(F, 0, 0.38, 0, 0.95, 0.65, 0.6, R() < 0.5 ? M.generator : M.genYellow);
+    const col = R() < 0.5 ? M.generator : M.genYellow;
+    if (HAS_ENV()) { box(F, 0, 0.38, 0, 0.95, 0.65, 0.6, null); put(F, 'genset', 0, 0, 0, { paint: col }); return; }
+    box(F, 0, 0.38, 0, 0.95, 0.65, 0.6, col);
     box(F, 0, 0.73, 0, 0.8, 0.05, 0.5, M.black, { solid: false });
     box(F, 0.3, 0.45, 0.31, 0.25, 0.25, 0.02, M.black, { solid: false });
 }
@@ -1131,15 +1203,19 @@ function drums(x, z, n, R) {
     const F = frame(x, 0, z);
     for (let i = 0; i < n; i++) {
         const dx = (i % 2) * 0.65, dz = Math.floor(i / 2) * 0.65;
-        deco(F, PG.drum, R() < 0.5 ? M.drum : M.plasticR, dx, 0.45, dz);
+        const col = R() < 0.5 ? M.drum : M.plasticR;
+        if (HAS_ENV()) put(F, 'drum', dx, 0, dz, { paint: col, ry: i }); else deco(F, PG.drum, col, dx, 0.45, dz);
         box(F, dx, 0.45, dz, 0.58, 0.9, 0.58, null);
     }
 }
 function streetLamp(x, z, ry) {
     const F = frame(x, 0, z, ry);
-    deco(F, PG.lampPole, M.lamp, 0, 3.5, 0);
-    box(F, 0, 6.9, 0.8, 0.12, 0.12, 1.6, M.lamp, { solid: false });
-    box(F, 0, 6.82, 1.5, 0.3, 0.1, 0.5, M.lampGlow, { solid: false });
+    if (HAS_ENV()) put(F, 'lamppost', 0, 0, 0);
+    else {
+        deco(F, PG.lampPole, M.lamp, 0, 3.5, 0);
+        box(F, 0, 6.9, 0.8, 0.12, 0.12, 1.6, M.lamp, { solid: false });
+        box(F, 0, 6.82, 1.5, 0.3, 0.1, 0.5, M.lampGlow, { solid: false });
+    }
     box(F, 0, 3.5, 0, 0.2, 7, 0.2, null);
     const head = new V3(0, 0, 1.5).applyMatrix4(F);
     lightPool(head.x, head.z, 5.5);
@@ -1148,18 +1224,55 @@ function billboard(x, z, ry, tex, h = 7) {
     const F = frame(x, 0, z, ry);
     for (const sx of [-2.2, 2.2]) box(F, sx, h / 2, 0, 0.3, h, 0.3, M.lamp);
     box(F, 0, h + 1.7, -0.12, 8.4, 3.8, 0.2, M.black, { solid: false });
+    if (HAS_ENV()) put(F, 'billboard', 0, h, 0);
     const mat = std({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 });
     glowMats.push([mat, 0.18]);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), mat);
     mesh.applyMatrix4(localMatrix(F, 0, h + 1.7, 0.0, 0, 0, 0));
     mesh.castShadow = true;
     scene.add(mesh);
-    for (let i = -1; i <= 1; i++) box(F, i * 2.6, h - 0.15, 0.6, 0.12, 0.12, 0.9, M.lamp, { solid: false });
+    if (!HAS_ENV()) for (let i = -1; i <= 1; i++) box(F, i * 2.6, h - 0.15, 0.6, 0.12, 0.12, 0.9, M.lamp, { solid: false });
+}
+// The same building from Blender parts: recessed shop bays, windows with hoods, balconies, roof edge and tanks.
+function modelledBuilding(F, cx, cz, ry, w, d, floors, R) {
+    const gH = 3.6, uH = 3.3, top = gH + floors * uH, front = d / 2, wall = pick(M.plaster, R);
+    box(F, 0, gH / 2, 0, w, gH, d, null);
+    box(F, 0, gH / 2, -0.225, w, gH, d - 0.45, wall, { uv: [8, 6.6], solid: false });
+    box(F, 0, gH + floors * uH / 2, 0, w, floors * uH, d, wall, { uv: [8, 6.6] });
+    const n = Math.max(1, Math.round(w / 4)), bw = w / n, sx = bw / 4, awn = R() < 0.7 ? pick(M.tarps, R) : null;
+    for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * bw;
+        put(F, R() < 0.55 ? 'shopopen' : 'shopshut', x, 0, front, { paint: wall, sx });
+        if (awn && R() < 0.8) put(F, 'awning', x, 2.72, front + 0.02, { paint: awn, sx: sx * 0.96 });
+    }
+    deco(F, signGeo(Math.min(w - 0.6, 7.2), 0.9, Math.floor(R() * SIGN_SHOPS)), M.sign, 0, 3.18, front + 0.08);
+    const bars = R() < 0.6, balconyBay = floors >= 2 && R() < 0.6 ? Math.floor(R() * n) : -1;
+    for (let k = 0; k < floors; k++) {
+        const y = gH + k * uH;
+        box(F, 0, y + 0.02, front + 0.07, w, 0.16, 0.2, M.roofSlab, { solid: false });
+        for (let i = 0; i < n; i++) {
+            const x = (i - (n - 1) / 2) * bw, pane = R() < 0.35 ? M.winLit : M.glass;
+            put(F, bars || k === 0 ? 'barred' : 'louvre', x, y + 1.72, front, { pane, shadow: false });
+            if (k > 0 && i === balconyBay) put(F, 'balcony', x, y + 0.1, front, { sx: Math.min(1, (bw - 0.2) / 4.2) });
+            else if (R() < 0.3) put(F, 'aircon', x + (R() < 0.5 ? -1 : 1) * Math.min(1.45, bw / 2 - 0.45), y + 0.62, front, {});
+        }
+    }
+    if (R() < 0.45) {
+        for (const s of [-1, 1]) box(F, 0, top + 0.75, s * d / 4, w + 0.4, 0.08, d / 2 + 0.6, M.roof, { rx: -s * 0.28, solid: false, uv: [2, 2] });
+    } else {
+        box(F, 0, top + 0.1, 0, w + 0.1, 0.2, d + 0.1, M.roofSlab, { solid: false });
+        for (let i = 0; i < n; i++) put(F, 'parapet', (i - (n - 1) / 2) * bw, top + 0.18, front - 0.06, { paint: wall, sx });
+        const tanks = 1 + Math.floor(R() * 2);
+        for (let i = 0; i < tanks; i++) put(F, 'watertank', (i - (tanks - 1) / 2) * 1.9 + rand(-0.3, 0.3), top + 0.2, rand(-d / 4, 0), { paint: R() < 0.75 ? M.tankBlack : M.tankBlue, ry: R() });
+        if (R() < 0.6) put(F, 'dish', rand(-w / 3, w / 3), top + 0.2, d / 4, { ry: rand(-0.6, 0.6) });
+    }
+    if (R() < 0.55) { const p = new V3(rand(-w / 3, w / 3), 0, front + 0.6).applyMatrix4(F); generator(p.x, p.z, ry + (R() - 0.5) * 0.5, R); }
 }
 // Building with front face on local +z: shop ground floor, painted upper floors, signage and an awning.
 function building(cx, cz, ry, w, d, floors, R) {
     const F = frame(cx, 0, cz, ry);
     const gH = 3.6, uH = 3.3, top = gH + floors * uH;
+    if (HAS_ENV()) return modelledBuilding(F, cx, cz, ry, w, d, floors, R);
     box(F, 0, gH / 2, 0, w, gH, d, M.shop, { uv: [8, 3.6] });
     box(F, 0, gH + floors * uH / 2, 0, w, floors * uH, d, pick(M.walls, R), { uv: [8, 6.6] });
     if (R() < 0.45) {
@@ -1266,6 +1379,12 @@ function brtBus(x, z, ry) {
 function trailerTruck(x, z, ry) {
     const F = frame(x, 0, z, ry);
     box(F, 0, 1.45, 5.4, 2.5, 2.9, 2.4, null);
+    if (vehicleParts.truck && HAS_ENV()) {
+        box(F, 0, 0.7, -0.8, 2.5, 1.4, 9.4, null);
+        placeVehicle(F, 'truck', M.plasticR);
+        trailerBox(F, -1.2);
+        return;
+    }
     box(F, 0, 1.1, 5.4, 2.5, 1.5, 2.4, M.plasticR, { solid: false });
     box(F, 0, 2.25, 5.25, 2.4, 1.1, 2.1, M.glass, { solid: false });
     box(F, 0, 2.85, 5.4, 2.5, 0.12, 2.4, M.plasticR, { solid: false });
@@ -1277,13 +1396,15 @@ function trailerTruck(x, z, ry) {
 }
 // Container riding on the trailer, in the truck's frame
 function trailerBox(F, z) {
-    box(F, 0, 2.7, z, 2.44, 2.6, 6.06, M.containers[1], { uv: [3, 2.6] });
+    box(F, 0, 2.7, z, 2.44, 2.6, 6.06, HAS_ENV() ? null : M.containers[1], { uv: [3, 2.6] });
+    if (HAS_ENV()) put(F, 'container', 0, 1.4, z, { paint: M.contPaint[1], ry: Math.PI / 2 });
 }
 // Concrete poles along x with a crossarm, three sagging cables between neighbours
 function powerLine(points) {
     points.forEach(([x, z]) => {
         const F = frame(x, 0, z);
-        box(F, 0, 4.2, 0, 0.26, 8.4, 0.26, M.pole, { uv: [1, 2] });
+        box(F, 0, 4.2, 0, 0.26, 8.4, 0.26, HAS_ENV() ? null : M.pole, { uv: [1, 2] });
+        if (HAS_ENV()) return put(F, 'powerpole', 0, 0, 0);
         box(F, 0, 7.9, 0, 0.14, 0.12, 1.9, M.wood, { solid: false });
         for (const oz of [-0.8, 0, 0.8]) deco(F, PG.insulator, M.white, 0, 8.03, oz);
     });
@@ -1298,6 +1419,7 @@ function cable(a, b, sag) {
 }
 function transformer(x, z) {
     const F = frame(x, 0, z);
+    if (HAS_ENV()) return put(F, 'xformer', 0, 0, 0);
     box(F, 0, 6.6, 0.35, 0.8, 1.0, 0.55, M.metal, { solid: false });
     for (const ox of [-0.25, 0, 0.25]) deco(F, PG.insulator, M.white, ox, 7.2, 0.35);
 }
@@ -1338,8 +1460,13 @@ function buildBridge() {
         for (const sx of [-1, 1]) box(O, sx * 3.85, yc + ny * 0.5, zc + nz * 0.5, 0.3, 1.0, len - 0.6, M.parapet, { rx, uv: [4, 1], nav: false });
     }
     for (const z of [-17, -10, 10, 17]) {
-        for (const sx of [-1, 1]) box(O, sx * 2.6, (H - T) / 2, z, 1.1, H - T, 1.1, M.concrete, { uv: [2, 2] });
-        box(O, 0, H - T - 0.3, z, 7.6, 0.6, 1.3, M.concrete, { uv: [2, 2], solid: false });
+        for (const sx of [-1, 1]) box(O, sx * 2.6, (H - T) / 2, z, 1.1, H - T, 1.1, HAS_ENV() ? null : M.concrete, { uv: [2, 2] });
+        if (HAS_ENV()) put(O, 'pier', 0, 0, z);
+        else box(O, 0, H - T - 0.3, z, 7.6, 0.6, 1.3, M.concrete, { uv: [2, 2], solid: false });
+    }
+    if (HAS_ENV()) {
+        for (const z of [-16.5, -5.5, 5.5, 16.5]) put(O, 'girders', 0, 0, z);
+        for (const sx of [-1, 1]) for (let z = -DECK + 2; z < DECK; z += 4) put(O, 'handrail', sx * 3.85, H + 1, z);
     }
     // Hanging OSHODI signs, visible from both spawns
     for (const sx of [-1, 1]) {
@@ -1355,7 +1482,8 @@ function buildBridge() {
     const R = mulberry32(77);
     for (const z of [-13.5, 13.5]) { // tables further in would seal a strip between the pillars off from the street
         const F = frame(0, 0, z);
-        box(F, 0, 0.45, 0, 2.4, 0.9, 1.0, M.wood, { uv: [1.2, 1.2] });
+        box(F, 0, 0.45, 0, 2.4, 0.9, 1.0, HAS_ENV() ? null : M.wood, { uv: [1.2, 1.2] });
+        if (HAS_ENV()) put(F, 'stall', 0, 0, 0, { paint: M.umbrellas[1], sx: 1.2, ry: z > 0 ? 0 : Math.PI });
         goods(F, 0, 0.9, 0, 2.2, 0.8, R);
     }
     drums(-1.2, -4.5, 2, R);
@@ -1881,15 +2009,24 @@ function plainGeometry(mesh, root) {
         for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a[['getX', 'getY', 'getZ'][c]](i);
         g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize));
     }
+    const ao = mesh.geometry.attributes.color;
+    if (ao) {
+        const out = new Float32Array(ao.count * 3);
+        for (let i = 0; i < ao.count; i++) { out[i * 3] = ao.getX(i); out[i * 3 + 1] = ao.getY(i); out[i * 3 + 2] = ao.getZ(i); }
+        g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+    }
     g.setIndex(new THREE.BufferAttribute(Uint32Array.from(mesh.geometry.index.array), 1));
     root.updateWorldMatrix(true, true);
     return g.applyMatrix4(mesh.matrixWorld);
 }
+const envParts = {};     // market, shop and street models, same shape as vehicleParts
 const vehicleParts = {}; // name -> [[material name, geometry]]
 const gunGeos = {};      // name -> one geometry with vertex colours
 const meshesOf = (o) => { const l = []; o.traverse((c) => { if (c.isMesh) l.push(c); }); return l; };
 async function loadModels() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // Decode textures through <img>, which works where a host page's security policy blocks fetching blob: URLs
+    loader.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'img-textures' }; });
     const load = (n) => loader.loadAsync(`models/${n}.glb`).then((g) => g.scene);
     const group = async (what, fn) => { try { await fn(); return true; } catch (e) { console.warn(`Blender ${what} unavailable, using the built-in ones`, e); return false; } };
     await Promise.all([
@@ -1906,6 +2043,14 @@ async function loadModels() {
             const sc = await load('vehicles');
             for (const v of sc.children) vehicleParts[v.name] = meshesOf(v).map((m) => [m.material.name, plainGeometry(m, sc)]);
         }),
+        group('environment', async () => {
+            const shade = await new THREE.TextureLoader().loadAsync('models/ground.webp');
+            shade.anisotropy = ANISO;
+            for (const m of [M.asphalt, M.paving, M.sidewalk]) shadeGround(m, shade);
+            const sc = await load('env');
+            for (const v of sc.children) envParts[v.name] = meshesOf(v).map((m) => [m.material.name, plainGeometry(m, sc)]);
+            M.plaster = WALL_COLORS.map((c, i) => { const t = wallTex(c, 31 + i * 17, true); return std({ map: t.map, ...N(t.map, 2.5) }); });
+        }),
         group('guns', async () => {
             const sc = await load('guns');
             for (const v of sc.children) {
@@ -1918,6 +2063,29 @@ async function loadModels() {
         }),
     ]);
 }
+// Multiplies ground materials by the contact shadows baked in Blender (150 x 94 m, seen from above).
+function shadeGround(mat, tex) {
+    mat.onBeforeCompile = (sh) => {
+        sh.uniforms.groundShade = { value: tex };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = vec2(position.x / 150.0 + 0.5, 0.5 - position.z / 94.0);'); // static geometry is already in world space
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D groundShade;\nvarying vec2 vGround;')
+            .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= all(lessThan(abs(vGround - 0.5), vec2(0.5))) ? texture2D(groundShade, vGround).r : 1.0;');
+    };
+}
+const HAS_ENV = () => !!envParts.market;
+// Places a Blender environment model. o.paint and o.pane pick materials; o.sx stretches it along its own x axis.
+function put(F, name, x, y, z, o = {}) {
+    const L = localMatrix(F, x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.s || 1);
+    if (o.sx) L.multiply(new THREE.Matrix4().makeScale(o.sx, 1, 1));
+    for (const [m, geo] of envParts[name]) {
+        const mat = m === 'paint' ? o.paint : m === 'pane' ? o.pane || M.glass : m.startsWith('goods') ? M.goods[+m[5]] : M[m];
+        addGeo(geo.clone(), mat, L, { shadow: o.shadow !== false && !NO_SHADOW.has(name), near: o.near, twoSided: CLOTH.has(name) });
+    }
+}
+const CLOTH = new Set(['stall', 'market', 'balcony']); // open sheets, seen from both sides
+const NO_SHADOW = new Set(['shopopen', 'shopshut', 'louvre', 'barred', 'balcony', 'aircon', 'dish', 'handrail', 'girders', 'xformer', 'stool']); // too small or already inside a bigger shadow
+const GOODS = ['tomatoes', 'yams', 'peppers', 'plantain', 'fabric', 'bottles', 'shoes', 'boxes'];
 // Adds a Blender vehicle to the map batches in place of the built-in boxes. False if it isn't loaded.
 function placeVehicle(F, name, paint) {
     const parts = vehicleParts[name];
@@ -3647,7 +3815,13 @@ function setupComposer() {
         composer = null;
     }
 }
+let shadowTick = 0;
 function render() {
+    // On Low, shadows are redrawn every third frame: most of the scene never moves
+    renderer.shadowMap.autoUpdate = settings.quality === 'high';
+    if (shadowTick++ % 3 === 0) renderer.shadowMap.needsUpdate = true;
+    const reach = settings.quality === 'high' ? 75 : 34;
+    for (const [mesh, x, z] of detailMeshes) mesh.visible = Math.hypot(camera.position.x - x, camera.position.z - z) < reach;
     sky.position.copy(camera.position);
     const vm = !!(player && inMatch() && activeView() === 'fps' && player.state === 'active');
     if (composer) {
@@ -3674,7 +3848,9 @@ addEventListener('resize', () => {
 // Boot
 // ==========================================================================
 await loadModels();
+rng = mulberry32(2027);
 buildMap();
+rng = Math.random;
 buildNav();
 applyTime();
 setupComposer();
@@ -3685,7 +3861,7 @@ if (IS_TOUCH) setupTouch();
 $('loading').classList.add('hidden');
 $('menu').classList.remove('hidden');
 gameState = 'menu';
-window.__oshodi = { camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
+window.__oshodi = { scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
 step();
 </script>
 </body>
