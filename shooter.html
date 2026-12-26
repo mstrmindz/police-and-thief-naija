@@ -290,6 +290,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 const $ = (id) => document.getElementById(id);
@@ -1073,6 +1076,7 @@ function kiosk(x, z, ry, R) {
 function danfo(x, z, ry, y = 0) {
     const F = frame(x, y, z, ry);
     box(F, 0, 1.15, 0, 2.0, 2.3, 5.2, null);
+    if (placeVehicle(F, 'danfo')) return;
     box(F, 0, 0.95, 0, 2.0, 1.1, 5.2, M.danfo, { solid: false });
     box(F, 0, 1.78, 0.1, 1.96, 0.62, 4.5, M.glass, { solid: false });
     box(F, 0, 2.18, 0.05, 2.02, 0.2, 4.95, M.danfo, { solid: false });
@@ -1089,6 +1093,7 @@ function danfo(x, z, ry, y = 0) {
 function keke(x, z, ry) {
     const F = frame(x, 0, z, ry);
     box(F, 0, 0.85, 0, 1.3, 1.5, 2.4, null);
+    if (placeVehicle(F, 'keke')) return;
     box(F, 0, 0.6, -0.2, 1.25, 0.7, 1.8, M.keke, { solid: false });
     box(F, 0, 1.62, -0.1, 1.3, 0.08, 2.1, M.black, { solid: false });
     box(F, 0, 1.1, 0.9, 0.9, 0.9, 0.08, M.glass, { solid: false });
@@ -1099,6 +1104,10 @@ function keke(x, z, ry) {
 function blackMaria(x, z, ry) {
     const F = frame(x, 0, z, ry);
     box(F, 0, 1.3, 0, 2.3, 2.6, 6.0, null);
+    if (placeVehicle(F, 'blackmaria')) {
+        for (const sx of [-1, 1]) deco(F, signGeo(3.4, 0.43, SIGN_ID['POLICE']), M.sign, sx * 1.165, 1.65, -0.75, { ry: sx * Math.PI / 2 });
+        return;
+    }
     box(F, 0, 1.45, -0.6, 2.3, 2.3, 4.6, M.navy, { solid: false });
     box(F, 0, 1.05, 2.2, 2.2, 1.5, 1.6, M.navy, { solid: false });
     box(F, 0, 1.55, 2.65, 2.0, 0.6, 0.72, M.glass, { solid: false });
@@ -1210,6 +1219,7 @@ function palmTree(x, z, R) {
 function okada(x, z, ry, R) {
     const F = frame(x, 0, z, ry), body = pick(M.okada, R);
     box(F, 0, 0.55, 0, 0.55, 1.1, 1.95, null);
+    if (placeVehicle(F, 'okada', body)) return;
     for (const wz of [-0.68, 0.7]) { deco(F, PG.okWheel, M.tire, 0, 0.37, wz, { ry: Math.PI / 2 }); deco(F, PG.ball, M.chrome, 0, 0.37, wz, { s: 0.5 }); }
     box(F, 0, 0.6, 0, 0.1, 0.1, 1.15, body, { rx: -0.15, solid: false });
     deco(F, PG.ball, body, 0, 0.84, 0.15, { s: 1.6 });
@@ -1223,6 +1233,7 @@ function okada(x, z, ry, R) {
 function car(x, y, z, ry, mat) {
     const F = frame(x, y, z, ry);
     box(F, 0, 0.72, 0, 1.8, 1.44, 4.4, null);
+    if (placeVehicle(F, 'car', mat)) return;
     box(F, 0, 0.56, 0, 1.8, 0.62, 4.4, mat, { solid: false });
     box(F, 0, 1.12, -0.25, 1.6, 0.52, 2.3, M.glass, { solid: false });
     box(F, 0, 1.4, -0.25, 1.62, 0.06, 2.1, mat, { solid: false });
@@ -1235,6 +1246,11 @@ function car(x, y, z, ry, mat) {
 function brtBus(x, z, ry) {
     const F = frame(x, 0, z, ry);
     box(F, 0, 1.55, 0, 2.55, 3.1, 12, null);
+    if (placeVehicle(F, 'brt')) {
+        for (const sx of [-1, 1]) deco(F, signGeo(3.4, 0.42, SIGN_ID['BRT  •  LAGBUS']), M.sign, sx * 1.285, 1.1, 1.2, { ry: sx * Math.PI / 2 });
+        deco(F, signGeo(1.8, 0.24, SIGN_ID['BRT  •  LAGBUS']), M.sign, 0, 2.7, 5.9);
+        return;
+    }
     box(F, 0, 0.95, 0, 2.55, 1.3, 12, M.brt, { solid: false });
     box(F, 0, 1.67, 0, 2.57, 0.14, 12.02, M.white, { solid: false });
     box(F, 0, 2.2, 0.1, 2.52, 0.92, 11.4, M.glass, { solid: false });
@@ -1700,7 +1716,7 @@ const shade = (hex, k) => _bc.set(hex).multiplyScalar(k).getHex();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envScene = new THREE.Scene();
 envScene.add(new THREE.Mesh(sky.geometry, sky.material));
-const ENV_MATS = [[M.puddle, 1], [M.glass, 0.9], [M.chrome, 1], [M.metal, 0.5], [M.brt, 0.5], [M.danfo, 0.35], [M.navy, 0.5],
+const ENV_MATS = [[M.puddle, 1], [M.glass, 0.4], [M.chrome, 1], [M.metal, 0.5], [M.brt, 0.5], [M.danfo, 0.35], [M.navy, 0.5],
     ...M.car.map((m) => [m, 0.6]), ...M.okada.map((m) => [m, 0.6]), [CHAR_MAT.shiny, 0.8], [CHAR_MAT.gun, 0.35]];
 let envRT = null;
 nightHooks.push(() => {
@@ -1717,6 +1733,7 @@ function buildGun(kind) {
     const bx = (c, w, h, d, x, y, z, rx = 0) => B.add(g, G1.box, c, 'gun', x, y, z, w, h, d, rx);
     const cy = (c, r, l, x, y, z) => B.add(g, G1.cyl, c, 'gun', x, y, z, r, l, r, Math.PI / 2);
     g.userData.muzzle = new THREE.Object3D();
+    const model = gunGeos[kind];
     if (kind === 'rifle') {
         bx(DARK, 0.058, 0.085, 0.4, 0, 0, 0);
         bx(BLACK, 0.05, 0.03, 0.3, 0, 0.055, -0.02);                 // dust cover
@@ -1743,7 +1760,7 @@ function buildGun(kind) {
         bx(BLACK, 0.04, 0.02, 0.24, 0, 0.055, -0.05);                 // rail
         bx(DARK, 0.012, 0.02, 0.015, 0, 0.05, -0.62);
         g.userData.muzzle.position.set(0, 0.025, -0.66);
-        g.userData.grip = new V3(0, -0.07, 0.13); g.userData.fore = new V3(0, -0.05, -0.3);
+        g.userData.grip = new V3(0, -0.07, 0.13); g.userData.fore = new V3(0, -0.04, -0.25);
     } else {
         bx(YELLOW, 0.042, 0.075, 0.19, 0, 0, -0.02);
         bx(BLACK, 0.048, 0.068, 0.05, 0, 0, -0.135);                  // cartridge bay
@@ -1753,7 +1770,13 @@ function buildGun(kind) {
         g.userData.muzzle.position.set(0, 0, -0.17);
         g.userData.grip = new V3(0, -0.08, 0.05); g.userData.fore = new V3(0, -0.09, 0.03);
     }
-    B.bake();
+    if (model) {
+        B.parts.forEach((byMat) => byMat.forEach((geos) => geos.forEach((q) => q.dispose())));
+        const mesh = new THREE.Mesh(model, CHAR_MAT.gun);
+        mesh.userData.shared = true;
+        mesh.castShadow = true;
+        g.add(mesh);
+    } else B.bake();
     g.add(g.userData.muzzle);
     return g;
 }
@@ -1780,9 +1803,133 @@ const ARMS_UP = [
 ];
 const ELBOW_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0));
 
+// --- Blender characters (models/*.glb, built by tools/blender). Same joints as the built-in rig, but one
+// continuous skinned body with baked textures. If they can't load, buildCharacterModel's shapes are used instead.
+const CHAR_FILES = [['police_cap', 'police_beret', 'police_helmet'], ['thief_hood', 'thief_snap', 'thief_beanie', 'thief_shades']];
+const charAssets = {}; // name -> { scene, fpArm }
+const ARM_A = 50 * Math.PI / 180; // arms are modelled in an A-pose this far from straight down
+const BLADE = -0.55; // torso turned side-on when aiming, so the stock sits at the shoulder and the left arm reaches
+const FORE_LEN = 0.26, GRIP_IN_HAND = new V3(0.095, 0, 0.03); // where a held handle sits: along fingers, thumb side, out of palm
+const basisQuat = (f, c, p) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, c, p));
+// Hand orientation from the finger direction f and the handle axis c (towards the thumb).
+// side is the model's x sign: characters face +z, so -1 is their right hand and 1 their left.
+function handFrame(f, c, side) {
+    f = f.clone().normalize();
+    c = c.clone().addScaledVector(f, -c.dot(f)).normalize();
+    return { f, c, p: new V3().crossVectors(f, c).multiplyScalar(side) };
+}
+const inHand = ({ f, c, p }, v) => new V3().addScaledVector(f, v.x).addScaledVector(c, v.y).addScaledVector(p, v.z);
+const flipX = (v, side) => new V3(v.x * side, v.y, v.z);
+const REST = [-1, 1].map((side) => {
+    const a = new V3(Math.sin(ARM_A) * side, -Math.cos(ARM_A), 0), palm = new V3(-Math.cos(ARM_A) * side, -Math.sin(ARM_A), 0);
+    // basisQuat needs a right-handed frame, so the left hand's palm axis is negated here and in poseArm
+    return { a, frame: basisQuat(a, new V3(0, 0, 1), palm.clone().multiplyScalar(side)), toDown: new THREE.Quaternion().setFromUnitVectors(a, new V3(0, -1, 0)) };
+});
+// Shoulder, elbow and hand rotations that put the hand's grip point on `target` with the given frame.
+function poseArm(i, target, frame) {
+    const side = i ? 1 : -1, rest = REST[i], back = rest.toDown.clone().invert();
+    const wrist = target.clone().sub(inHand(frame, GRIP_IN_HAND));
+    const [qs, qe] = solveArm(new V3(0.2 * side, 0, 0), wrist, new V3(side, -1, -0.4).normalize(), 0.29, FORE_LEN);
+    const elbow = back.clone().multiply(qe).multiply(rest.toDown);
+    const world = qs.clone().multiply(qe).multiply(rest.toDown);
+    const want = basisQuat(frame.f, frame.c, frame.p.clone().multiplyScalar(side)).multiply(rest.frame.clone().invert());
+    const hand = world.invert().multiply(want);
+    // Share the wrist's roll with the forearm so the sleeve doesn't pinch
+    const k = hand.x * rest.a.x + hand.y * rest.a.y + hand.z * rest.a.z;
+    const roll = new THREE.Quaternion(rest.a.x * k, rest.a.y * k, rest.a.z * k, hand.w).normalize();
+    const half = new THREE.Quaternion().slerp(roll, 0.6);
+    return [qs.multiply(rest.toDown), elbow.multiply(half), half.clone().invert().multiply(hand)];
+}
+function buildSkinnedCharacter(team, seed) {
+    const files = CHAR_FILES[team], name = files[(seed + team) % files.length];
+    const root = new THREE.Group(), rig = cloneSkinned(charAssets[name].scene);
+    rig.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.userData.shared = true; } });
+    root.add(rig);
+    const b = (n) => rig.getObjectByName(n);
+    const legs = ['L', 'R'].map((s) => ({ leg: b('leg' + s), knee: b('knee' + s), ankle: b('ankle' + s) }));
+    const shoulders = ['L', 'R'].map((s) => ({ sh: b('shoulder' + s), el: b('elbow' + s), hand: b('hand' + s) }));
+    const arms = b('arms'), guns = {}, aimPose = {};
+    for (const k of WEAPON_ORDER) {
+        const gun = buildGun(k), pistol = k === 'pistol';
+        // Laid out facing forward, then turned into the bladed torso's space
+        const turn = (v) => v.applyAxisAngle(_up, -BLADE);
+        const at = pistol ? new V3(-0.02, -0.03, 0.47) : new V3(-0.115, -0.06, k === 'rifle' ? 0.39 : 0.41);
+        const toRig = (p, dx = 0, dy = 0, dz = 0) => turn(new V3(-p.x + dx, p.y + dy, -p.z + dz).add(at));
+        const frame = (f, c, side) => handFrame(turn(f), turn(c), side);
+        const { grip, fore } = gun.userData;
+        gun.rotation.y = Math.PI - BLADE;
+        gun.position.copy(turn(at.clone()));
+        gun.traverse((o) => { o.castShadow = false; }); // the body's shadow is enough
+        gun.visible = false;
+        arms.add(gun);
+        guns[k] = gun;
+        aimPose[k] = [ // right hand on the grip, left hand supporting
+            poseArm(0, toRig(grip), frame(new V3(0.3, 0.05, 1), new V3(0, 1, 0.35), -1)),
+            pistol ? poseArm(1, toRig(grip, 0.012, -0.018, 0.012), frame(new V3(-0.5, -0.1, 1), new V3(0, 1, 0.3), 1))
+                : poseArm(1, toRig(fore), frame(new V3(-0.75, 0.3, 0.55), new V3(0, 0, 1), 1)),
+        ];
+    }
+    const upPose = REST.map((r, i) => [ARMS_UP[i].clone().multiply(r.toDown), r.toDown.clone().invert().multiply(ELBOW_UP).multiply(r.toDown), new THREE.Quaternion()]);
+    b('head').rotation.order = 'YXZ';
+    return { root, blade: BLADE, hips: b('hips'), legs, spine: b('spine'), head: b('head'), arms, shoulders, guns, aimPose, upPose, colors: { asset: name } };
+}
+// The files store compact integers and a scale on the node; unpack to plain floats in model space.
+function plainGeometry(mesh, root) {
+    const g = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) {
+        const a = mesh.geometry.attributes[k], out = new Float32Array(a.count * a.itemSize);
+        for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a[['getX', 'getY', 'getZ'][c]](i);
+        g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize));
+    }
+    g.setIndex(new THREE.BufferAttribute(Uint32Array.from(mesh.geometry.index.array), 1));
+    root.updateWorldMatrix(true, true);
+    return g.applyMatrix4(mesh.matrixWorld);
+}
+const vehicleParts = {}; // name -> [[material name, geometry]]
+const gunGeos = {};      // name -> one geometry with vertex colours
+const meshesOf = (o) => { const l = []; o.traverse((c) => { if (c.isMesh) l.push(c); }); return l; };
+async function loadModels() {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const load = (n) => loader.loadAsync(`models/${n}.glb`).then((g) => g.scene);
+    const group = async (what, fn) => { try { await fn(); return true; } catch (e) { console.warn(`Blender ${what} unavailable, using the built-in ones`, e); return false; } };
+    await Promise.all([
+        group('characters', () => Promise.all(CHAR_FILES.flat().map(async (n) => {
+            const sc = await load(n), arm = sc.getObjectByName('FPArm');
+            for (const m of meshesOf(sc)) m.material.color.setScalar(1.55); // occlusion is baked in, so lift the base
+            for (const m of meshesOf(sc)) for (const t of [m.material.map, m.material.normalMap, m.material.roughnessMap]) if (t) t.anisotropy = ANISO;
+            const armMesh = meshesOf(arm)[0];
+            const fp = new THREE.Mesh(plainGeometry(armMesh, sc), armMesh.material);
+            arm.removeFromParent();
+            charAssets[n] = { scene: sc, fpArm: fp };
+        }))).then((ok) => { if (!ok) for (const k of Object.keys(charAssets)) delete charAssets[k]; }),
+        group('vehicles', async () => {
+            const sc = await load('vehicles');
+            for (const v of sc.children) vehicleParts[v.name] = meshesOf(v).map((m) => [m.material.name, plainGeometry(m, sc)]);
+        }),
+        group('guns', async () => {
+            const sc = await load('guns');
+            for (const v of sc.children) {
+                gunGeos[v.name] = mergeGeometries(meshesOf(v).map((m) => {
+                    const g = plainGeometry(m, sc), c = m.material.color, col = new Float32Array(g.attributes.position.count * 3);
+                    for (let i = 0; i < col.length; i += 3) { col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; }
+                    return g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+                }), false);
+            }
+        }),
+    ]);
+}
+// Adds a Blender vehicle to the map batches in place of the built-in boxes. False if it isn't loaded.
+function placeVehicle(F, name, paint) {
+    const parts = vehicleParts[name];
+    if (!parts) return false;
+    for (const [m, geo] of parts) deco(F, geo, m === 'paint' ? paint : M[m], 0, 0, 0);
+    return true;
+}
+
 // Body proportions (metres, feet at 0): hips 0.97, shoulders ~1.49, eyes ~1.68, crown ~1.79.
 const HIP_Y = 0.97, CROUCH_HIP_Y = 0.62, DOWN_HIP_Y = 0.52;
 function buildCharacterModel(team, seed) {
+    if (charAssets[CHAR_FILES[team][0]]) return buildSkinnedCharacter(team, seed);
     const R = mulberry32(seed * 97 + team * 13 + 5);
     const police = team === POLICE;
     const B = new PartBaker();
@@ -2186,7 +2333,7 @@ class Character {
     }
     dispose() {
         scene.remove(this.model.root);
-        this.model.root.traverse((o) => { if (o.isMesh && o.geometry !== CG_LABEL) o.geometry.dispose(); });
+        this.model.root.traverse((o) => { if (o.isMesh && o.geometry !== CG_LABEL && !o.userData.shared) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
         if (this.reviveTag) scene.remove(this.reviveTag);
         if (this.bar) { scene.remove(this.bar); this.bar.material.map.dispose(); this.bar.material.dispose(); }
         colliderToChar.delete(this.collider.handle);
@@ -2847,10 +2994,19 @@ const vmFlash = new THREE.Sprite(flashMat.clone()); vmFlash.visible = false; vmS
 let vmWeapons = {};
 const VM_HIP = new V3(0.17, -0.2, -0.58), VM_ADS = new V3(0, -0.122, -0.45);
 function buildViewmodel(colors) {
-    vmRoot.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    vmRoot.traverse((o) => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
     vmRoot.clear();
     vmWeapons = {};
+    const fpArm = charAssets[colors.asset]?.fpArm;
     const handMat = colors.police ? 'leather' : 'skin';
+    // Blender arm: hand space is x along the fingers, y towards the thumb, z out of the palm; the model is a left arm, a right-hand frame mirrors it
+    const placeArm = (g, at, frame) => {
+        const m = new THREE.Mesh(fpArm.geometry, fpArm.material);
+        m.userData.shared = true;
+        m.matrixAutoUpdate = false;
+        m.matrix.makeBasis(frame.f, frame.c, frame.p).setPosition(at.clone().sub(inHand(frame, GRIP_IN_HAND)));
+        g.add(m);
+    };
     const limb = (B, g, from, to, r, color) => {
         const dir = to.clone().sub(from), len = dir.length();
         const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(_up, dir.normalize()));
@@ -2869,14 +3025,20 @@ function buildViewmodel(colors) {
         const gun = buildGun(k);
         g.add(gun);
         const grip = gun.userData.grip, fore = gun.userData.fore;
-        hand(B, g, grip, 1);
-        limb(B, g, new V3(0.12, -0.36, 0.5), grip.clone().add(new V3(0.01, -0.03, 0.05)), 0.044, colors.sleeve);
-        if (k !== 'pistol') {
-            hand(B, g, fore.clone().add(new V3(-0.015, -0.015, 0)), -1);
-            limb(B, g, new V3(-0.3, -0.4, 0.25), fore.clone().add(new V3(-0.02, -0.04, 0.04)), 0.044, colors.sleeve);
+        if (fpArm) {
+            placeArm(g, grip, handFrame(new V3(-0.22, 0.42, -1), new V3(0, 1, -0.35), -1));
+            if (k === 'pistol') placeArm(g, grip.clone().add(new V3(-0.012, -0.018, -0.012)), handFrame(new V3(0.5, 0.35, -1), new V3(0, 1, -0.3), 1));
+            else placeArm(g, fore, handFrame(new V3(0.62, 0.5, -0.6), new V3(0, 0, -1), 1));
         } else {
-            hand(B, g, grip.clone().add(new V3(-0.035, -0.02, 0.0)), -1);
-            limb(B, g, new V3(-0.22, -0.4, 0.4), grip.clone().add(new V3(-0.04, -0.04, 0.04)), 0.044, colors.sleeve);
+            hand(B, g, grip, 1);
+            limb(B, g, new V3(0.12, -0.36, 0.5), grip.clone().add(new V3(0.01, -0.03, 0.05)), 0.044, colors.sleeve);
+            if (k !== 'pistol') {
+                hand(B, g, fore.clone().add(new V3(-0.015, -0.015, 0)), -1);
+                limb(B, g, new V3(-0.3, -0.4, 0.25), fore.clone().add(new V3(-0.02, -0.04, 0.04)), 0.044, colors.sleeve);
+            } else {
+                hand(B, g, grip.clone().add(new V3(-0.035, -0.02, 0.0)), -1);
+                limb(B, g, new V3(-0.22, -0.4, 0.4), grip.clone().add(new V3(-0.04, -0.04, 0.04)), 0.044, colors.sleeve);
+        }
         }
         B.bake(false);
         g.userData.muzzle = gun.userData.muzzle;
@@ -2885,7 +3047,7 @@ function buildViewmodel(colors) {
         vmWeapons[k] = g;
     }
 }
-const VM_HIP_PISTOL = new V3(0.16, -0.17, -0.45), VM_ADS_PISTOL = new V3(0, -0.105, -0.42);
+const VM_HIP_PISTOL = new V3(0.13, -0.12, -0.47), VM_ADS_PISTOL = new V3(0, -0.105, -0.42);
 const vmState = { kick: 0, swayX: 0, swayY: 0, bob: 0, adsT: 0, flashT: 0 };
 function updateViewmodel(dt, c) {
     for (const k of WEAPON_ORDER) vmWeapons[k].visible = k === c.weapon;
@@ -3066,17 +3228,21 @@ function animateChar(c, dt) {
     const lean = a.sprint * 0.2 + cr * 0.22 + air * 0.1 - a.flinch * 0.2;
     // The spine takes only a little of the aim pitch (less when crouched) so the head stays inside the hitbox
     const spinePitch = clamp(-pitch * 0.4, -0.3, 0.3) * (1 - 0.7 * cr);
-    m.spine.rotation.set(spinePitch + lean + breathe, -m.hips.rotation.y, 0);
-    m.head.rotation.x = -pitch * 0.3 - lean * 0.6;
+    const blade = (m.blade || 0) * (1 - d);
+    m.spine.rotation.set(spinePitch + lean + breathe, blade - m.hips.rotation.y, 0);
+    m.head.rotation.set(-pitch * 0.3 - lean * 0.6, -blade, 0);
     // Arms carry the rest of the aim pitch; sprinting carries the gun low, reloading dips it
     let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + a.sprint * 0.55;
     let armZ = 0;
     if (c.reloadT > 0) { const k = Math.sin((1 - c.reloadT / WEAPONS[c.weapon].reload) * Math.PI); armX += k * 0.45; armZ = k * 0.25; }
     m.arms.rotation.set(armX, 0, armZ);
+    if (blade) m.arms.quaternion.premultiply(_bq.setFromAxisAngle(_up, -blade)).multiply(_bq.setFromAxisAngle(_up, blade)); // pitch about the aim, not the torso
     const pose = m.aimPose[c.weapon];
-    m.shoulders.forEach(({ sh, el }, i) => {
-        sh.quaternion.slerpQuaternions(pose[i][0], ARMS_UP[i], d);
-        el.quaternion.slerpQuaternions(pose[i][1], ELBOW_UP, d);
+    m.shoulders.forEach(({ sh, el, hand }, i) => {
+        const up = m.upPose ? m.upPose[i] : [ARMS_UP[i], ELBOW_UP];
+        sh.quaternion.slerpQuaternions(pose[i][0], up[0], d);
+        el.quaternion.slerpQuaternions(pose[i][1], up[1], d);
+        if (hand) hand.quaternion.slerpQuaternions(pose[i][2], up[2], d);
     });
     for (const k of WEAPON_ORDER) m.guns[k].visible = k === c.weapon && d < 0.5;
     // Down marker: teammates see REVIVE through walls, enemies see ARREST
@@ -3507,6 +3673,7 @@ addEventListener('resize', () => {
 // ==========================================================================
 // Boot
 // ==========================================================================
+await loadModels();
 buildMap();
 buildNav();
 applyTime();
