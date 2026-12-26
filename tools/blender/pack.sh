@@ -14,7 +14,7 @@ for f in "$1"/*.glb; do
   elif [ "$(basename "$f")" != guns.glb ]; then
     # Bots are drawn up to eight at a time, twice with shadows: keep the shape, drop triangles the normal map covers
     npx gltf-transform weld "$f" "$o"
-    npx gltf-transform simplify "$o" "$o" --ratio 0.6 --error 0.0015
+    npx gltf-transform simplify "$o" "$o" --ratio 0.7 --error 0.0005
     npx gltf-transform meshopt "$o" "$o"
   else npx gltf-transform meshopt "$f" "$o"; fi
 done
