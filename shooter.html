@@ -84,6 +84,8 @@
     #nades { font-size: 14px; font-weight: 700; margin-top: 3px; text-shadow: 0 1px 3px #000; }
     #nades span { margin-left: 4px; padding: 1px 6px; border-radius: 6px; border: 1px solid transparent; display: inline-block; }
     #nades .on { border-color: #fde68a; background: var(--panel); } #nades .none { opacity: .35; } #nades .nm { padding: 0; color: #fde68a; }
+    .offer { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.14); } .offer span { flex: 1 1 100%; }
+    .offer .code { background: #fde047; color: #111; border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; font-weight: 800; cursor: pointer; }
     #choke { position: absolute; inset: 0; opacity: 0; }
     #objective { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); background: var(--panel); border: 1px solid #facc15; color: #fde68a; border-radius: 999px; padding: 2px 14px; font-size: 15px; font-weight: 700; white-space: nowrap; }
     #radio { position: absolute; left: 14px; bottom: 96px; font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000; }
@@ -284,7 +286,9 @@
         <div class="row"><label>Time</label><div class="seg" id="segTime"><button data-v="day">Afternoon</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div></div>
         <div class="row"><label>Graphics</label><div class="seg" id="segQuality"><button data-v="high">High</button><button data-v="low">Low</button></div></div>
         <div class="row"><label for="sensInput">Look speed</label><input type="range" id="sensInput" min="0.3" max="2.5" step="0.05"></div>
+        <div class="row hidden" id="rowAds"><label>Billboards</label><div class="seg" id="segAds"><button data-v="on">Ads on</button><button data-v="off">Ads off</button></div></div>
         <button class="btn" id="btnPlay">PLAY</button>
+        <button class="btn ghost" id="btnOffers">🎟 My offers</button>
         <div class="note" id="controlsNote">
             <kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>L-Click</kbd> fire · <kbd>R-Click</kbd> aim down sights · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump (jump at a container, danfo or kiosk to climb it) · <kbd>C</kbd> crouch, or slide while sprinting · <kbd>F</kbd> hit up close · hold <kbd>G</kbd> to aim a throw and let go (add <kbd>R-Click</kbd> for a soft lob, <kbd>L-Click</kbd> to put it away) · <kbd>T</kbd> next throwable · <kbd>H</kbd> quick smoke · <kbd>R</kbd> reload · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapons · <kbd>E</kbd> hold to arrest / revive · <kbd>V</kbd> first/third person · <kbd>Tab</kbd> scores · <kbd>Esc</kbd> pause
         </div>
@@ -292,6 +296,15 @@
         <div class="note">Watch for the <b>money bag</b>. Carry it to your own base for +3. Crouching keeps your steps quiet.</div>
         <div class="note">Throwables: 💧 <b>Pure Water</b> slows enemies and washes out gas. 💥 <b>Flashbang / Knockout</b> blinds anyone looking at it. 💨 <b>Smoke</b> hides you from the bots. 🌶️ <b>Tear gas / Pepper bomb</b> chokes them out of cover. Refill at your base or at the blue coolers.</div>
         <a class="back" href="index.html">← Back to the chase game</a>
+    </div>
+</div>
+
+<!-- Offers saved from billboards -->
+<div id="offers" class="overlay hidden">
+    <div class="card" style="width:min(460px,100%)">
+        <h2 class="title" style="font-size:32px">MY OFFERS</h2>
+        <div id="offerList" class="note"></div>
+        <button class="btn" id="btnOffersClose">CLOSE</button>
     </div>
 </div>
 
@@ -338,7 +351,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 const SETTINGS_KEY = 'ptn-oshodi-settings';
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage blocked */ } }
-const settings = Object.assign({ name: 'Player', team: 0, difficulty: 'normal', view: 'fps', sens: 1, quality: IS_TOUCH ? 'low' : 'high', time: 'day' }, loadSettings());
+const settings = Object.assign({ name: 'Player', team: 0, difficulty: 'normal', view: 'fps', sens: 1, quality: IS_TOUCH ? 'low' : 'high', time: 'day', ads: 'on' }, loadSettings());
 
 // ==========================================================================
 // Rules & tuning
@@ -808,38 +821,177 @@ function signGeo(w, h, idx) {
     return geo;
 }
 
-function billboardTex(draw) { return makeTex(1024, 512, draw, false); }
-const BILLBOARDS = [
-    billboardTex((g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#b91c1c'); gr.addColorStop(1, '#f97316');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#fde047'; g.beginPath(); g.arc(800, 270, 170, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ea580c'; g.beginPath(); g.arc(800, 270, 140, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#fff'; g.textBaseline = 'middle';
-        fitText(g, 'JOLLOF KINGDOM', 600, 110); g.fillText('JOLLOF KINGDOM', 50, 170);
-        fitText(g, 'Party jollof every day', 560, 52, '700'); g.fillText('Party jollof every day', 54, 280);
-        g.fillStyle = '#fde68a'; fitText(g, 'Oshodi • Ikeja • Yaba', 560, 42, '700'); g.fillText('Oshodi • Ikeja • Yaba', 54, 360);
-    }),
-    billboardTex((g, w, h) => {
-        g.fillStyle = '#f2b705'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#111'; g.fillRect(0, 330, w, 34); g.fillRect(0, 390, w, 34);
-        g.textBaseline = 'middle'; fitText(g, 'DANFO EXPRESS', 900, 130); g.fillText('DANFO EXPRESS', 50, 140);
-        fitText(g, 'Lagos to anywhere. No wahala.', 900, 58, '700'); g.fillText('Lagos to anywhere. No wahala.', 54, 255);
-    }),
-    billboardTex((g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0f172a'); gr.addColorStop(1, '#1e3a8a');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#38bdf8'; g.textBaseline = 'middle';
-        fitText(g, 'NAIJA DATA 5G', 900, 130); g.fillText('NAIJA DATA 5G', 50, 160);
-        g.fillStyle = '#fff'; fitText(g, 'Browse like oga. ₦500 for 2GB.', 900, 56, '700'); g.fillText('Browse like oga. ₦500 for 2GB.', 54, 290);
-    }),
-    billboardTex((g, w, h) => {
-        g.fillStyle = '#14532d'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#fff'; g.textBaseline = 'middle';
-        fitText(g, 'EKO O NI BAJE', 900, 130); g.fillText('EKO O NI BAJE', 50, 170);
-        g.fillStyle = '#bbf7d0'; fitText(g, 'Keep Oshodi clean. Use the bin.', 900, 56, '700'); g.fillText('Keep Oshodi clean. Use the bin.', 54, 300);
-    }),
-];
+// ---------- Billboard ads ----------
+// Same ads-config.json and saved data as the chase game (see ADS.md). The file is checked before use:
+// https links only, clamped numbers, trimmed text. The brands below are made up and show if it can't be loaded.
+const AD_DEFAULTS = {
+    campaignId: 'demo', viewSeconds: 5, rotateSeconds: 10,
+    creatives: [
+        ['naija-cola', 'NAIJA COLA', 'Taste the Vibe', '#dc2626', '#7f1d1d', '🥤', 'COLA10', '10% off your next bottle'],
+        ['jollof-express', 'JOLLOF EXPRESS', 'Hot. Fast. Party-ready.', '#f97316', '#9a3412', '🍛', 'JOLLOF15', '15% off party trays'],
+        ['payquick', 'PAYQUICK', 'Send ₦ in 2 seconds', '#16a34a', '#064e3b', '📲', 'QUICK500', '₦500 bonus on first transfer'],
+        ['lagosnet-5g', 'LAGOSNET 5G', 'Faster than Third Mainland traffic', '#2563eb', '#5b21b6', '📶', 'NET5G', 'Free 5GB on signup'],
+    ].map(([id, brand, tagline, c1, c2, icon, promoCode, cta]) => ({ id, brand, tagline, colors: [c1, c2], icon, promoCode, cta })),
+};
+const AD_KEYS = { stats: 'pt_ad_stats_v1', queue: 'pt_ad_queue_v1', offers: 'pt_offers_v1' };
+const readStore = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const writeStore = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
+function readAdConfig(raw) {
+    const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), hex = (v, d) => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : d);
+    const link = (v) => { try { const u = new URL(v); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+    const num = (v, lo, hi, d) => (v == null || v === '' || !Number.isFinite(+v) ? d : clamp(+v, lo, hi));
+    if (!raw || !Array.isArray(raw.creatives)) return null;
+    const now = Date.now();
+    const creatives = raw.creatives.filter((c) => c && typeof c.brand === 'string' && c.brand.trim() && !(Date.parse(c.startDate) > now) && !(Date.parse(c.endDate) < now)).slice(0, 12).map((c, i) => ({
+        id: str(c.id, 40).replace(/[^\w-]/g, '') || `ad-${i}`, brand: str(c.brand, 24).toUpperCase(), tag: str(c.tagline, 60), cta: str(c.cta, 40),
+        c1: hex(c.colors?.[0], '#2563eb'), c2: hex(c.colors?.[1], '#1e3a8a'), fg: hex(c.textColor, '#ffffff'), icon: str(c.icon, 8),
+        code: str(c.promoCode, 20).toUpperCase().replace(/[^A-Z0-9_-]/g, ''), url: link(c.url), image: link(c.image), expires: str(c.offerExpires, 30),
+        zones: Array.isArray(c.placements) && c.placements.length ? c.placements.map(String) : ['all'], exclusive: !!c.exclusive,
+    }));
+    const viewSeconds = num(raw.viewSeconds, 1, 30, 5);
+    return { campaignId: str(raw.campaignId, 40) || 'demo', viewSeconds, rotateSeconds: Math.max(viewSeconds + 3, num(raw.rotateSeconds, 6, 60, 10)), allowToggle: raw.allowPlayerToggle !== false, endpoint: link(raw.trackingEndpoint), creatives };
+}
+function drawAd(g, w, h, c, img) {
+    if (img) { // fill the board, cropping whatever doesn't fit
+        const k = Math.max(w / img.width, h / img.height);
+        g.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+        if (c.url) drawQR(g, adLink(c), w - 230, 30, 200);
+        return;
+    }
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, c.c1); gr.addColorStop(1, c.c2);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.10)';
+    for (const [x, y, q] of [[w * 0.84, h * 0.4, 230], [w * 0.98, h * 0.95, 170]]) { g.beginPath(); g.arc(x, y, q, 0, Math.PI * 2); g.fill(); }
+    g.textBaseline = 'middle'; g.fillStyle = c.fg;
+    fitText(g, c.brand, 640, 140); g.fillText(c.brand, 48, 105);
+    fitText(g, c.tag, 640, 62, '700'); g.fillText(c.tag, 52, 210);
+    if (!(c.url && drawQR(g, adLink(c), 760, 40, 240))) { g.save(); g.textAlign = 'center'; g.font = '210px sans-serif'; g.fillText(c.icon || '⭐', 855, 165); g.restore(); }
+    g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(0, h - 205, w, 205); // the walkway railing covers the lowest part
+    g.fillStyle = '#fff'; fitText(g, c.cta, c.code ? 560 : 900, 54, '700'); g.fillText(c.cta, 52, h - 135);
+    if (c.code) {
+        g.fillStyle = '#fde047'; g.fillRect(660, h - 180, 320, 88);
+        g.fillStyle = '#111'; g.textAlign = 'center'; fitText(g, c.code, 290, 60); g.fillText(c.code, 820, h - 134); g.textAlign = 'left';
+    }
+}
+const adLink = (c) => { const u = new URL(c.url); for (const [k, v] of [['utm_source', 'oshodi-showdown'], ['utm_medium', 'billboard'], ['utm_campaign', c.id]]) if (!u.searchParams.has(k)) u.searchParams.set(k, v); return u.href; };
+function drawQR(g, text, x, y, size) {
+    if (!window.qrcode) return false;
+    try {
+        const q = window.qrcode(0, 'L'); q.addData(text); q.make();
+        const n = q.getModuleCount(), m = size / (n + 6);
+        g.fillStyle = '#fff'; g.fillRect(x, y, size, size); g.fillStyle = '#000';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + (c + 3) * m, y + (r + 3) * m, m + 0.3, m + 0.3);
+        return true;
+    } catch { return false; }
+}
+const civicTex = makeTex(1024, 512, (g, w, h) => { // shown when a player turns ads off, or no ad fits a board
+    g.fillStyle = '#14532d'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.textBaseline = 'middle';
+    fitText(g, 'EKO O NI BAJE', 900, 130); g.fillText('EKO O NI BAJE', 50, 190);
+    g.fillStyle = '#bbf7d0'; fitText(g, 'Keep Oshodi clean. Use the bin.', 900, 56, '700'); g.fillText('Keep Oshodi clean. Use the bin.', 54, 320);
+}, false);
+const adBoards = []; // { zone, mat, pos, nx, nz, list, i, t }
+const ads = { cfg: readAdConfig(AD_DEFAULTS), seen: new Map(), done: new Set(), checkT: 0, target: null, session: Math.random().toString(36).slice(2, 10), stats: readStore(AD_KEYS.stats, {}), queue: readStore(AD_KEYS.queue, []) };
+function adTexture(c) {
+    if (c.tex) return c.tex;
+    c.tex = makeTex(1024, 512, (g, w, h) => drawAd(g, w, h, c), false);
+    if (c.image) {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => { drawAd(c.tex.image.getContext('2d'), 1024, 512, c, img); c.tex.needsUpdate = true; };
+        img.src = c.image;
+    }
+    return c.tex;
+}
+function showAd(b) {
+    const c = settings.ads === 'off' ? null : b.list[b.i % b.list.length];
+    b.ad = c || null;
+    b.mat.map = b.mat.emissiveMap = c ? adTexture(c) : civicTex;
+}
+function applyAds() {
+    adBoards.forEach((b, k) => {
+        const fit = ads.cfg.creatives.filter((c) => c.zones.includes('all') || c.zones.includes(b.zone)), sole = fit.filter((c) => c.exclusive && c.zones.includes(b.zone));
+        b.list = sole.length ? sole : fit; b.i = k * 3; b.t = ads.cfg.rotateSeconds * (0.6 + (k % 5) * 0.2);
+        showAd(b);
+    });
+    $('rowAds').classList.toggle('hidden', !ads.cfg.allowToggle);
+}
+async function loadAds() {
+    try {
+        const res = await fetch('ads-config.json', { cache: 'no-store' }), cfg = res.ok && readAdConfig(await res.json());
+        if (!cfg) throw new Error(res.ok ? 'not a valid ads file' : `HTTP ${res.status}`);
+        ads.cfg = cfg;
+    } catch (e) { console.info('Using the built-in demo ads:', e.message); }
+    if (!ads.cfg.allowToggle) settings.ads = 'on';
+    if (ads.cfg.creatives.some((c) => c.url)) await new Promise((done) => {
+        const el = document.createElement('script'); el.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; el.onload = el.onerror = done; document.head.append(el); setTimeout(done, 4000);
+    });
+    applyAds();
+}
+function trackAd(type, c, b) {
+    const s = ads.stats[c.id] ||= { brand: c.brand, glances: 0, views: 0, attention: 0, saved: 0, copies: 0, opens: 0 }, key = { glance: 'glances', view: 'views', offer_saved: 'saved', offer_copy: 'copies', offer_open: 'opens' }[type];
+    s[key]++;
+    ads.queue.push({ t: Date.now(), type, campaign: ads.cfg.campaignId, creative: c.id, brand: c.brand, board: b ? adBoards.indexOf(b) : null, zone: b ? b.zone : null, session: ads.session, game: 'oshodi-showdown' });
+    if (ads.queue.length > 500) ads.queue.splice(0, ads.queue.length - 500);
+    writeStore(AD_KEYS.queue, ads.queue); writeStore(AD_KEYS.stats, ads.stats);
+}
+function sendAdEvents() { // only if the config names somewhere to send them
+    if (!ads.cfg.endpoint || !ads.queue.length || !navigator.sendBeacon) return;
+    const batch = ads.queue.slice(0, 100);
+    if (navigator.sendBeacon(ads.cfg.endpoint, new Blob([JSON.stringify({ schema: 1, session: ads.session, events: batch })], { type: 'text/plain;charset=UTF-8' }))) { ads.queue.splice(0, batch.length); writeStore(AD_KEYS.queue, ads.queue); }
+}
+setInterval(sendAdEvents, 30000);
+addEventListener('pagehide', sendAdEvents);
+const _ad = { dir: new V3(), to: new V3(), at: new V3() };
+function updateAds(dt) {
+    for (const b of adBoards) if ((b.t -= dt) <= 0) { b.t = ads.cfg.rotateSeconds; b.i++; showAd(b); }
+    if (gameState !== 'playing' || settings.ads === 'off') return;
+    // Four times a second: which board is the player really looking at?
+    if ((ads.checkT -= dt) <= 0) {
+        ads.checkT = 0.25; ads.target = null;
+        let best = 0.9;
+        camera.getWorldDirection(_ad.dir);
+        for (const b of adBoards) {
+            if (!b.ad) continue;
+            _ad.to.subVectors(b.pos, camera.position);
+            const dist = _ad.to.length(), k = _ad.to.dot(_ad.dir) / dist;
+            if (dist > 55 || k < best || (_ad.to.x * b.nx + _ad.to.z * b.nz) / dist > -0.3) continue;
+            if (!hasLOS(camera.position, _ad.at.set(b.pos.x + b.nx * 0.3, b.pos.y, b.pos.z + b.nz * 0.3), 0)) continue;
+            best = k; ads.target = b;
+        }
+    }
+    const b = ads.target, c = b && b.ad;
+    if (!c) return;
+    const was = ads.seen.get(c.id) || 0, t = was + dt;
+    ads.seen.set(c.id, t);
+    if (was < 1 && t >= 1) trackAd('glance', c, b);
+    if (t < ads.cfg.viewSeconds || ads.done.has(c.id)) return;
+    ads.done.add(c.id); trackAd('view', c, b);
+    ads.stats[c.id].attention += t;
+    if (!c.code && !c.url) return;
+    const list = readStore(AD_KEYS.offers, []);
+    if (list.some((o) => o.id === c.id)) return;
+    list.unshift({ id: c.id, brand: c.brand, tag: c.tag, cta: c.cta, code: c.code, url: c.url, expires: c.expires, at: Date.now() });
+    writeStore(AD_KEYS.offers, list.slice(0, 30)); trackAd('offer_saved', c, b);
+    const div = document.createElement('div');
+    div.textContent = `🎟 ${c.brand} offer saved. See it in the menu.`;
+    hud.feedEl.prepend(div); setTimeout(() => div.remove(), 6000);
+}
+function showOffers() {
+    const list = readStore(AD_KEYS.offers, []), box = $('offerList');
+    box.replaceChildren();
+    if (!list.length) box.textContent = `No offers yet. Keep a billboard in view for ${ads.cfg.viewSeconds} seconds during a match to save its offer here.`;
+    for (const o of list) {
+        const row = document.createElement('div'), add = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; row.append(e); return e; };
+        row.className = 'offer';
+        add('b', String(o.brand || '')); add('span', [o.cta, o.expires && `until ${o.expires}`].filter(Boolean).join(' · '));
+        if (o.code) add('button', o.code, 'code').addEventListener('click', async (e) => {
+            try { await navigator.clipboard.writeText(o.code); e.target.textContent = 'Copied ✓'; trackAd('offer_copy', o); } catch { getSelection().selectAllChildren(e.target); }
+        });
+        if (/^https:\/\//.test(o.url)) add('button', 'Open offer', 'code').addEventListener('click', () => { trackAd('offer_open', o); window.open(adLink(o), '_blank', 'noopener'); });
+        box.append(row);
+    }
+    $('offers').classList.remove('hidden');
+}
 function radialTex(stops, size = 128) {
     return makeTex(size, size, (g, w, h) => {
         const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -1270,18 +1422,20 @@ function streetLamp(x, z, ry) {
     const head = new V3(0, 0, 1.5).applyMatrix4(F);
     lightPool(head.x, head.z, 5.5);
 }
-function billboard(x, z, ry, tex, h = 7) {
-    const F = frame(x, 0, z, ry);
-    for (const sx of [-2.2, 2.2]) box(F, sx, h / 2, 0, 0.3, h, 0.3, M.lamp);
+// An 8 x 4 m board. h is the bottom of the panel; legs reach down to foot. Boards over the road have no collision.
+function billboard(x, z, ry, zone, h = 7, foot = 0, wide = 2.2) {
+    const F = frame(x, 0, z, ry), over = zone !== 'street';
+    for (const sx of [-wide, wide]) box(F, sx, (h + foot) / 2, over ? -0.15 : 0, 0.3, h - foot, 0.3, M.lamp, { solid: !over });
     box(F, 0, h + 1.7, -0.12, 8.4, 3.8, 0.2, M.black, { solid: false });
     if (HAS_ENV()) put(F, 'billboard', 0, h, 0);
-    const mat = std({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 });
-    glowMats.push([mat, 0.18]);
+    else for (let i = -1; i <= 1; i++) box(F, i * 2.6, h - 0.15, 0.6, 0.12, 0.12, 0.9, M.lamp, { solid: false });
+    const base = over ? 0.4 : 0.18, mat = std({ map: civicTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: civicTex, emissiveIntensity: base });
+    glowMats.push([mat, base]);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), mat);
     mesh.applyMatrix4(localMatrix(F, 0, h + 1.7, 0.0, 0, 0, 0));
     mesh.castShadow = true;
     scene.add(mesh);
-    if (!HAS_ENV()) for (let i = -1; i <= 1; i++) box(F, i * 2.6, h - 0.15, 0.6, 0.12, 0.12, 0.9, M.lamp, { solid: false });
+    adBoards.push({ zone, mat, pos: new V3(x, h + 1.7, z), nx: Math.sin(ry), nz: Math.cos(ry), list: [], i: 0, t: 5, ad: null });
 }
 // The same building from Blender parts: recessed shop bays, windows with hoods, balconies, roof edge and tanks.
 function modelledBuilding(F, cx, cz, ry, w, d, floors, R) {
@@ -1666,10 +1820,14 @@ function buildMap() {
     }
     for (const x of [-43, -9, 25, 59]) cable(new V3(x, 6.7, -10.1), new V3(x, 6.7, 10.1), 0.7);
     roadDecals(RV);
-    billboard(-30, -39.4, 0, BILLBOARDS[0]);
-    billboard(30, 39.4, Math.PI, BILLBOARDS[1]);
-    billboard(-12, 39.6, Math.PI, BILLBOARDS[2], 8);
-    billboard(42, -39.4, 0, BILLBOARDS[3], 8);
+    billboard(-30, -39.4, 0, 'street');
+    billboard(30, 39.4, Math.PI, 'street');
+    billboard(-12, 39.6, Math.PI, 'street', 8);
+    billboard(42, -39.4, 0, 'street', 8);
+    for (const sx of [-1, 1]) {
+        for (const z of [-13, 13]) billboard(sx * 4.2, z, sx * Math.PI / 2, 'bridge', 8.1, 6.4, 3.6); // back to back above the bridge railings
+        billboard(sx * 72.4, 0, -sx * Math.PI / 2, 'gate', 5.6, 0, 3.7);
+    }
     // Base walls: each only blocks the enemy team, bullets pass through. Hazard line marks them.
     for (const [team, sx] of [[POLICE, -1], [THIEF, 1]]) {
         world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 20, 47).setTranslation(sx * BASE_LINE, 20, 0).setCollisionGroups(GROUP_BASE_WALL[team]));
@@ -2491,6 +2649,7 @@ function updateFx(dt) {
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 400);
     updateCases(dt);
+    updateCash(dt);
 }
 
 // ==========================================================================
@@ -2636,6 +2795,7 @@ class Character {
     dispose() {
         scene.remove(this.model.root);
         if (this.anim.heldObj) this.anim.heldObj.removeFromParent();
+        clearDrop(this.anim);
         this.model.root.traverse((o) => { if (o.isMesh && o.geometry !== CG_LABEL && !o.userData.shared) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
         if (this.reviveTag) scene.remove(this.reviveTag);
         if (this.bar) { scene.remove(this.bar); this.bar.material.map.dispose(); this.bar.material.dispose(); }
@@ -3253,6 +3413,7 @@ function updateBag(dt) {
 const LINES = {
     contact: [['Contact! I don see am!', 'Suspect ahead!', 'Eyes on target!'], ['Olopa dey here!', 'I see police o!', 'Dem don show!']],
     down: [['Suspect down! Cuff am!', 'One down, move in!'], ['Officer don fall!', 'E don go down! Tie am!']],
+    fallen: [['Officer down! Send backup!', 'I don take hit, cover me!'], ['Dem don get me o!', 'Come carry me abeg!']],
     hurt: [['I dey take fire! Cover me!', 'They pin me down!'], ['Dem wan finish me o!', 'Cover me abeg!']],
     bang: [['Flash out!', 'Banger going in!'], ['Knockout dey come!', 'Cover your ear!']],
     gas: [['Tear gas out!', 'Gas! Gas!'], ['Pepper don land!', 'Make dem cough!']],
@@ -3310,12 +3471,12 @@ function goDown(t, by, head = false) {
         if (by.streak === 3) { hud.revealT = gameTime + 14; hud.big('3 IN A ROW: INFORMANT', 'Enemies show on your map'); }
         if (by.streak === 5) { by.adrenaline = 15; hud.big('5 IN A ROW: ADRENALINE', 'Faster, endless stamina, quick healing'); }
     } else say(by, 'down');
+    say(t, 'fallen');
     if (t.isPlayer) SFX.down();
 }
 function arrest(t, by) {
     t.state = 'arrested'; t.respawnTimer = RULES.respawn;
     t.collider.setEnabled(false);
-    t.model.root.visible = false;
     by.stats.arrests++; t.stats.arrested++; award(by, 200, by.team === POLICE ? 'ARREST' : 'TIED UP');
     score[by.team]++;
     hud.feed(by, '🔗', t);
@@ -3345,7 +3506,7 @@ function respawn(c) {
     c.model.root.visible = true;
     c.yaw = c.team === POLICE ? -Math.PI / 2 : Math.PI / 2;
     c.pitch = 0;
-    c.anim.down = 0;
+    c.anim.down = c.anim.held2 = c.anim.give = 0; c.anim.near = c.anim.landed = false; clearDrop(c.anim);
     if (c.ai) c.ai.reset();
     if (c.isPlayer) { look.yaw = c.yaw; look.pitch = 0; }
 }
@@ -4115,18 +4276,111 @@ function gait(keys, ph) {
     const [p0, v0] = keys[i - 1], [p1, v1] = keys[i], t = (ph - p0) / (p1 - p0);
     return lerp(v0, v1, t * t * (3 - 2 * t)) * Math.PI / 180;
 }
+// ---------- How each side goes down ----------
+// Police drop to one knee, gun lowered, hand on the wound or the radio, and hold up a palm at anyone closing in.
+// Thieves land on their backside, lose the gun and some cash, and only raise their hands when police get close.
+// Once arrested, both kneel with their hands behind their back.
+const GUN_LOW = 0.75; // how far a downed officer's arms are pitched down; poses for the left arm undo it
+const DOWN_LEGS = { // [hip, knee, ankle] for right and left leg
+    kneel: [[0.05, 1.55, 0.45], [-1.5, 1.5, 0]],
+    sit: [[-1.45, 0.15, -0.1], [-2.25, 1.75, 0.5]],
+    held: [[0, 1.55, 0.45], [0, 1.55, 0.45]],
+};
+const DOWN_Y = { kneel: DOWN_HIP_Y, sit: 0.16, held: DOWN_HIP_Y };
+const downPoses = {};
+function downPosesFor(skinned) {
+    if (downPoses[skinned]) return downPoses[skinned];
+    const arm = (i, at, f, thumb, pitch = 0) => {
+        const v = (a) => new V3(...a).applyAxisAngle(new V3(1, 0, 0), -pitch), side = i ? 1 : -1;
+        return skinned ? poseArm(i, v(at), handFrame(v(f), v(thumb), side)) : solveArm(new V3(0.2 * side, 0, 0), v(at), new V3(side, -1, -0.4).normalize());
+    };
+    return downPoses[skinned] = {
+        wound: arm(1, [0.0, -0.33, 0.19], [-1, -0.15, 0.1], [0, 1, 0], GUN_LOW),
+        radio: arm(1, [0.12, -0.07, 0.17], [-0.5, 0.85, 0], [0.85, 0.5, 0], GUN_LOW),
+        halt: arm(1, [0.16, 0.0, 0.5], [0, 1, 0], [-1, 0, 0], GUN_LOW),
+        belly: arm(1, [0.0, -0.33, 0.19], [-1, -0.15, 0.1], [0, 1, 0]),
+        brace: arm(0, [-0.36, -0.44, -0.24], [-0.3, -0.2, -1], [-1, 0, 0]),
+        behind: [arm(0, [-0.04, -0.42, -0.2], [0.3, -1, 0], [1, 0.3, 0]), arm(1, [0.04, -0.42, -0.2], [-0.3, -1, 0], [-1, 0.3, 0])],
+    };
+}
+const mixPose = (to, from, k) => { to.forEach((q, i) => { if (from[i]) q.slerp(from[i], k); }); return to; };
+function clearDrop(a) { if (a.dropped) { scene.remove(a.dropped); a.dropped = null; } }
+function updateDowned(c, dt) {
+    const a = c.anim, down = c.state === 'downed', held = c.state === 'arrested';
+    a.held2 = clamp((a.held2 || 0) + (held ? dt : -dt) * 4, 0, 1);
+    a.nearT = (a.nearT || 0) - dt;
+    if (a.nearT <= 0) {
+        a.nearT = 0.2;
+        const was = a.near;
+        a.near = down && a.down > 0.9 && chars.some((o) => o.team !== c.team && o.state === 'active' && (o.interact === c || flatDist(o.pos, c.pos) < (c.team === THIEF ? 7 : 4.5)) && Math.abs(o.pos.y - c.pos.y) < 2);
+        if (a.near && !was && gameTime > (a.pleadAt || 0) && camera.position.distanceTo(c.pos) < 25) {
+            a.pleadAt = gameTime + 6;
+            floatText(new V3(c.pos.x, c.pos.y + 1.45, c.pos.z), pick(c.team === THIEF ? ['Abeg, no vex!', 'I don surrender!', 'Oga, na mistake!'] : ['Stay back!', 'Backup dey come!', 'You no fit!']), '#fff');
+        }
+    }
+    a.give = clamp((a.give || 0) + (a.near ? dt : -dt) * 3.5, 0, 1);
+    // The gun leaves a thief's hands when they land, and an officer's when they are tied up
+    const lose = held || (down && c.team === THIEF && a.down > 0.45);
+    if (lose && !a.dropped) {
+        const g = a.dropped = c.model.guns[c.weapon].clone(), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
+        g.visible = true; g.position.set(c.pos.x - sn * 0.55 + cs * 0.6, c.pos.y + 0.7, c.pos.z - cs * 0.55 - sn * 0.6);
+        g.rotation.set(0, c.yaw + 1.1, Math.PI / 2, 'YXZ');
+        a.dropV = 0; a.dropY = c.pos.y + 0.04; scene.add(g);
+    } else if (!down && !held) clearDrop(a);
+    if (a.dropped && a.dropped.position.y > a.dropY) {
+        a.dropV -= 12 * dt; a.dropped.position.y = Math.max(a.dropY, a.dropped.position.y + a.dropV * dt);
+        if (a.dropped.position.y === a.dropY) SFX.clink(a.dropped.position);
+    }
+    if (down && !a.landed && a.down > 0.8) {
+        a.landed = true;
+        for (let i = 0; i < 4; i++) puff(_iv.set(c.pos.x + rand(-0.4, 0.4), c.pos.y + 0.12, c.pos.z + rand(-0.4, 0.4)), 0xb9a78c, rand(0.5, 0.9), rand(0.4, 0.7));
+        SFX.thud(c.pos);
+        if (c.team === THIEF) spillCash(c.pos);
+    }
+    if (!down) a.landed = false;
+}
+// Naira notes that flutter down when a thief is dropped
+const cashTex = makeTex(128, 64, (g, w, h) => {
+    g.fillStyle = '#3f8f5b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9f2dd'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#d9f2dd'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 34px Arial'; g.fillText('₦', w / 2, h / 2 + 2);
+}, false);
+const cashMesh = instanced(new THREE.PlaneGeometry(0.17, 0.085), new THREE.MeshStandardMaterial({ map: cashTex, side: THREE.DoubleSide, roughness: 0.9 }), 40);
+const cash = Array.from({ length: 40 }, () => ({ p: new V3(), v: new V3(), t: 0, s: 0 }));
+let cashIdx = 0;
+function spillCash(pos) {
+    for (let i = 0; i < 8; i++) {
+        const n = cash[cashIdx++ % cash.length];
+        n.p.set(pos.x, pos.y + 0.7, pos.z); n.v.set(rand(-1.5, 1.5), rand(1.5, 3), rand(-1.5, 1.5)); n.t = 9; n.s = rand(0, 6); n.floor = pos.y + 0.03 + i * 0.002;
+    }
+}
+function updateCash(dt) {
+    let any = false;
+    cash.forEach((n, i) => {
+        if (n.t <= 0) return;
+        any = true; n.t -= dt;
+        const air = n.p.y > n.floor;
+        if (air) { n.v.y = Math.max(-0.9, n.v.y - 7 * dt); n.v.x *= 1 - dt; n.v.z *= 1 - dt; n.p.addScaledVector(n.v, dt); n.p.y = Math.max(n.floor, n.p.y); n.s += dt * 5; }
+        _iq.setFromEuler(_ce.set(air ? Math.sin(n.s) * 1.2 - 1.57 : -1.57, n.s, 0, 'YXZ'));
+        cashMesh.setMatrixAt(i, _im.compose(n.p, _iq, _is.setScalar(n.t > 0 ? Math.min(1, n.t * 2) : 0)));
+    });
+    if (any) cashMesh.instanceMatrix.needsUpdate = true;
+}
 function animateChar(c, dt) {
+    updateDowned(c, dt);
     const m = c.model, a = c.anim;
-    a.down = clamp(a.down + (c.state === 'downed' ? dt : -dt) * 4, 0, 1);
+    const out = c.state === 'downed' || c.state === 'arrested', police = c.team === POLICE;
+    a.down = clamp(a.down + (out ? dt * 2.3 : -dt * 3), 0, 1);
     a.crouch = clamp(a.crouch + (c.crouch && c.state === 'active' ? dt : -dt) * 7, 0, 1);
     a.air = clamp(a.air + (c.state === 'active' && (!c.grounded || c.mantle) ? dt : -dt) * 6, 0, 1);
     a.sprint = clamp(a.sprint + (c.sprinting ? dt : -dt) * 5, 0, 1);
     a.flinch = Math.max(0, a.flinch - dt * 5);
-    const d = a.down, cr = a.crouch * (1 - d), air = a.air * (1 - d);
+    // The hit knocks them back first, then the legs go
+    const reel = out ? Math.sin(a.down * Math.PI) : 0, d = a.down * a.down * (3 - 2 * a.down), h2 = a.held2, style = police ? 'kneel' : 'sit';
+    const cr = a.crouch * (1 - d), air = a.air * (1 - d);
     m.root.position.copy(c.pos);
     m.root.rotation.y = c.yaw + Math.PI;
     const hide = c.isPlayer && activeView() === 'fps' && c.state !== 'arrested';
-    m.root.visible = c.state !== 'arrested' && !hide;
+    m.root.visible = !hide && !(c.state === 'arrested' && c.respawnTimer < 0.25);
     // Locomotion in the character's own frame, so strafing and backpedalling read correctly
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
     const vf = -c.vel.x * sn - c.vel.z * cs, vs = c.vel.x * cs - c.vel.z * sn, vlen = Math.hypot(vf, vs) || 1;
@@ -4157,14 +4411,17 @@ function animateChar(c, dt) {
         tx = lerp(tx, i ? -0.3 : -0.65, air); kx = lerp(kx, i ? 0.7 : 1.2, air); ax = lerp(ax, -0.3, air);
         tx = lerp(tx, -0.95 + (sw * 0.32 * go) + (i ? 0.12 : -0.12) * still, cr); kx = lerp(kx, 1.78 + lift * 0.35 * go, cr); ax = lerp(ax, -0.83 - sw * 0.2 * go, cr);
         tx = lerp(tx, i ? -0.55 : -1.35, sl); kx = lerp(kx, i ? 2.0 : 0.2, sl); ax = lerp(ax, i ? 0.4 : 0.1, sl);
-        tx = lerp(tx, 0, d); kx = lerp(kx, 1.55, d); ax = lerp(ax, 0.45, d);
+        if (d > 0) {
+            const A = DOWN_LEGS[style][i], B = DOWN_LEGS.held[i], push = police ? sw * 0.12 : sw * 0.25 * (i ? 1 : 0.3), k = Math.min(1, speed);
+            tx = lerp(tx, lerp(A[0] + push * k, B[0], h2), d); kx = lerp(kx, lerp(A[1] - push * k, B[1], h2), d); ax = lerp(ax, lerp(A[2], B[2], h2), d);
+        }
         leg.rotation.set(tx, ((i ? -0.30 : 0.22) * still + (i ? -0.08 : 0.08) * go) * (1 - d), (i ? 0.07 * still + 0.02 : -0.07 * still - 0.02) * (1 - d));
         knee.rotation.x = kx;
         ankle.rotation.x = ax;
     });
     // Hips ride at whatever height plants the lower foot, plus a small flight phase when running
     const bounce = Math.max(0, Math.sin(a.phase * 2 - 0.9)) * 0.045 * run * go;
-    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), lerp(CROUCH_HIP_Y, 0.36, sl), cr), DOWN_HIP_Y, d);
+    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), lerp(CROUCH_HIP_Y, 0.36, sl), cr), lerp(DOWN_Y[style], DOWN_Y.held, h2), d);
     const stride = Math.sin(a.phase) * lerp(0.07, 0.13, run) * go;
     m.hips.rotation.set(0, a.turn + stride + (m.blade || 0) * 0.45 * still * (1 - d), Math.cos(a.phase) * 0.035 * go);
     const pitch = c.pitch * (1 - d);
@@ -4173,12 +4430,16 @@ function animateChar(c, dt) {
     // The spine takes only a little of the aim pitch (less when crouched) so the head stays inside the hitbox
     const spinePitch = clamp(-pitch * 0.4, -0.3, 0.3) * (1 - 0.7 * cr);
     const blade = (m.blade || 0) * (1 - d);
-    m.spine.rotation.set(spinePitch + lean + breathe, blade - m.hips.rotation.y - stride * 0.6, -m.hips.rotation.z - vs * 0.012 * go);
-    m.head.rotation.set(-pitch * 0.3 - lean * 0.7, -blade + stride * 0.6, 0);
+    const hurt = Math.sin(gameTime * 3.4 + c.seed) * 0.035 * d; // laboured breathing
+    const slump = d * lerp(police ? 0.34 - a.give * 0.16 : -0.3 + a.give * 0.22, 0.3, h2) - reel * 0.45;
+    m.spine.rotation.set(spinePitch + lean + breathe + slump + hurt, blade - m.hips.rotation.y - stride * 0.6, -m.hips.rotation.z - vs * 0.012 * go);
+    const bow = d * lerp(police ? 0.28 - a.give * 0.5 : 0.45 - a.give * 0.5, 0.5, h2) - reel * 0.3;
+    m.head.rotation.set(-pitch * 0.3 - lean * 0.7 + bow, -blade + stride * 0.6, d * (1 - a.give) * (1 - h2) * (police ? 0 : 0.18));
     // Arms carry the rest of the aim pitch; sprinting carries the gun low, reloading dips it
     let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + sl * 0.6 + a.sprint * 0.55 + Math.sin(a.phase * 2) * 0.022 * go;
     armX -= 0.10 * Math.exp(-Math.max(0, gameTime - c.lastShotAt) * 16); // recoil
     let armZ = 0;
+    armX = lerp(armX, police ? GUN_LOW * (1 - h2) : 0, d) + reel * 0.15;
     if (c.throwT > 0) armX -= Math.sin((c.throwT / 0.5) * Math.PI) * 0.8;
     const jab = Math.sin(clamp((c.meleeT - MELEE.interval + 0.35) / 0.35, 0, 1) * Math.PI);
     armX -= jab * 0.35; armZ += jab * 0.5;
@@ -4187,24 +4448,32 @@ function animateChar(c, dt) {
     if (blade) m.arms.quaternion.premultiply(_bq.setFromAxisAngle(_up, -blade)).multiply(_bq.setFromAxisAngle(_up, blade)); // pitch about the aim, not the torso
     const pose = m.aimPose[c.weapon];
     a.wind = clamp((a.wind || 0) + (c.aimNade || c.throwT > 0.38 ? dt : -dt) * 7, 0, 1);
+    const P = d > 0 && downPosesFor(!!m.upPose);
     if (c.isPlayer) { // show what's in hand in third person
         const want = c.aimNade ? c.nade : null;
         if (want !== a.held) { if (a.heldObj) a.heldObj.removeFromParent(); a.held = want; a.heldObj = want && nadeModel(want, c.team); }
         if (a.heldObj && !a.heldObj.parent) scene.add(a.heldObj);
         if (a.heldObj) {
-            const s0 = m.shoulders[0], at = s0.hand || s0.el;
+            const s0 = m.shoulders[1], at = s0.hand || s0.el;
             at.updateWorldMatrix(true, false);
             a.heldObj.position.set(0, s0.hand ? -0.09 : -0.32, 0.03).applyMatrix4(at.matrixWorld);
             a.heldObj.visible = m.root.visible;
         }
     }
     m.shoulders.forEach(({ sh, el, hand }, i) => {
-        const up = m.upPose ? m.upPose[i] : [ARMS_UP[i], ELBOW_UP], w = i ? d : Math.max(d, a.wind * 0.85); // left hand winds up to throw
-        sh.quaternion.slerpQuaternions(pose[i][0], up[0], w);
-        el.quaternion.slerpQuaternions(pose[i][1], up[1], w);
-        if (hand) hand.quaternion.slerpQuaternions(pose[i][2], up[2], w);
+        const up = m.upPose ? m.upPose[i] : [ARMS_UP[i], ELBOW_UP], q = [sh.quaternion, el.quaternion];
+        if (hand) q.push(hand.quaternion);
+        q.forEach((o, n) => { if (pose[i][n]) o.copy(pose[i][n]); });
+        if (i && a.wind > 0) mixPose(q, up, a.wind * 0.85); // left arm winds up to throw
+        if (!P) return;
+        if (police) {
+            // Hand on the wound, now and then up to the radio; palm out at anyone who comes close
+            const call = clamp(Math.sin(gameTime * 1.1 + c.seed) * 4 - 1.5, 0, 1);
+            if (i) { mixPose(q, P.wound, d); mixPose(q, P.radio, d * call); mixPose(q, P.halt, d * a.give); }
+        } else { mixPose(q, i ? P.belly : P.brace, d); mixPose(q, up, d * a.give); }
+        mixPose(q, P.behind[i], d * h2);
     });
-    for (const k of WEAPON_ORDER) m.guns[k].visible = k === c.weapon && d < 0.5;
+    for (const k of WEAPON_ORDER) m.guns[k].visible = k === c.weapon && !a.dropped;
     // Down marker: teammates see REVIVE through walls, enemies see ARREST
     const showTag = c.state === 'downed' && player && c !== player;
     if (showTag) {
@@ -4509,7 +4778,7 @@ function endMatch() {
 }
 
 function setupMenu() {
-    const segs = { segDiff: 'difficulty', segView: 'view', segQuality: 'quality', segTime: 'time' };
+    const segs = { segDiff: 'difficulty', segView: 'view', segQuality: 'quality', segTime: 'time', segAds: 'ads' };
     const paint = () => {
         for (const [id, key] of Object.entries(segs)) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === settings[key]);
         for (const b of document.querySelectorAll('.side')) b.classList.toggle('on', Number(b.dataset.team) === settings.team);
@@ -4521,6 +4790,7 @@ function setupMenu() {
             settings[key] = v; saveSettings(); paint();
             if (key === 'quality') { applyQuality(); setupComposer(); }
             if (key === 'time') applyTime();
+            if (key === 'ads') adBoards.forEach(showAd);
         });
     }
     for (const b of document.querySelectorAll('.side')) b.addEventListener('click', () => { settings.team = Number(b.dataset.team); saveSettings(); paint(); });
@@ -4528,6 +4798,8 @@ function setupMenu() {
     $('nameInput').addEventListener('input', (e) => { settings.name = e.target.value.trim().slice(0, 14) || 'Player'; saveSettings(); });
     $('sensInput').value = settings.sens;
     $('sensInput').addEventListener('input', (e) => { settings.sens = Number(e.target.value); saveSettings(); });
+    $('btnOffers').addEventListener('click', showOffers);
+    $('btnOffersClose').addEventListener('click', () => $('offers').classList.add('hidden'));
     $('btnPlay').addEventListener('click', startMatch);
     $('btnResume').addEventListener('click', resumeGame);
     $('btnRestart').addEventListener('click', startMatch);
@@ -4608,6 +4880,7 @@ function update(dt) {
         if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); }
     }
     updateFx(dt);
+    updateAds(dt);
     skyUniforms.time.value += dt;
     const blink = Math.floor(performance.now() / 260) % 2, glow = 1 + nightLevel * 3;
     M.lightBlue.color.setRGB(0.15, 0.4, 1).multiplyScalar(blink ? glow : 0.25);
@@ -4682,11 +4955,12 @@ world.step();
 placeSupplies();
 drawMinimapBg();
 setupMenu();
+loadAds();
 if (IS_TOUCH) setupTouch();
 $('loading').classList.add('hidden');
 $('menu').classList.remove('hidden');
 gameState = 'menu';
-window.__oshodi = { supplies, NADES, arcRing, cycleNade, throwVelocity, bag, nades, cloudPool, throwNade, meleeAttack, playerThrow, camState, recoil, SFX, hasLOS, hud, scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
+window.__oshodi = { ads, adBoards, loadAds, readAdConfig, goDown, arrest, revive, supplies, NADES, arcRing, cycleNade, throwVelocity, bag, nades, cloudPool, throwNade, meleeAttack, playerThrow, camState, recoil, SFX, hasLOS, hud, scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
 step();
 </script>
 </body>

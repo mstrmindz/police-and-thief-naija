@@ -1,0 +1,18 @@
+{
+  "campaignId": "demo",
+  "viewSeconds": 5,
+  "rotateSeconds": 10,
+  "bonusNaira": 50,
+  "allowPlayerToggle": true,
+  "trackingEndpoint": "",
+  "creatives": [
+    { "id": "naija-cola", "brand": "NAIJA COLA", "tagline": "Taste the Vibe", "colors": ["#dc2626", "#7f1d1d"], "icon": "🥤", "promoCode": "COLA10", "cta": "10% off your next bottle" },
+    { "id": "jollof-express", "brand": "JOLLOF EXPRESS", "tagline": "Hot. Fast. Party-ready.", "colors": ["#f97316", "#9a3412"], "icon": "🍛", "promoCode": "JOLLOF15", "cta": "15% off party trays" },
+    { "id": "payquick", "brand": "PAYQUICK", "tagline": "Send ₦ in 2 seconds", "colors": ["#16a34a", "#064e3b"], "icon": "📲", "promoCode": "QUICK500", "cta": "₦500 bonus on first transfer" },
+    { "id": "lagosnet-5g", "brand": "LAGOSNET 5G", "tagline": "Faster than Third Mainland traffic", "colors": ["#2563eb", "#5b21b6"], "icon": "📶", "promoCode": "NET5G", "cta": "Free 5GB on signup" },
+    { "id": "zobo-zing", "brand": "ZOBO ZING", "tagline": "Chilled. Always.", "colors": ["#db2777", "#581c87"], "icon": "🍹", "promoCode": "ZING2", "cta": "Buy 1 get 1 free" },
+    { "id": "danfo-rides", "brand": "DANFO RIDES", "tagline": "Yellow bus. Zero wahala.", "colors": ["#facc15", "#a16207"], "textColor": "#111827", "icon": "🚌", "promoCode": "RIDE20", "cta": "20% off your first ride" },
+    { "id": "suya-king", "brand": "SUYA KING", "tagline": "Spice up your night", "colors": ["#92400e", "#1c1917"], "textColor": "#fde68a", "icon": "🍢", "promoCode": "SUYA10", "cta": "Free extra pepper on any order" },
+    { "id": "eko-power", "brand": "EKO POWER", "tagline": "No more NEPA wahala", "colors": ["#0d9488", "#1e3a8a"], "icon": "⚡", "promoCode": "POWER5", "cta": "5% off your first token" }
+  ]
+}
