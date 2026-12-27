@@ -79,6 +79,18 @@
     #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(200,20,20,.75) 100%); opacity: 0; }
     #dmgdir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
     #dmgdir i { position: absolute; left: -40px; top: -150px; width: 80px; height: 22px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 6px solid rgba(239, 68, 68, .9); }
+    #stam { height: 4px; margin-top: 3px; background: rgba(0,0,0,.5); border-radius: 2px; overflow: hidden; }
+    #stam i { display: block; height: 100%; width: 100%; background: #fde68a; }
+    #nades { font-size: 14px; font-weight: 700; margin-top: 3px; text-shadow: 0 1px 3px #000; }
+    #nades span { margin-left: 10px; } #nades .none { opacity: .35; }
+    #objective { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); background: var(--panel); border: 1px solid #facc15; color: #fde68a; border-radius: 999px; padding: 2px 14px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    #radio { position: absolute; left: 14px; bottom: 96px; font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000; }
+    #radio div { margin-top: 2px; }
+    #points { position: absolute; left: calc(50% + 46px); top: calc(50% + 26px); font-size: 17px; font-weight: 700; color: #fde68a; text-shadow: 0 1px 4px #000; white-space: nowrap; }
+    #points div { animation: pts 1.5s forwards; }
+    @keyframes pts { 0% { opacity: 0; transform: translateY(8px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+    #blind { position: absolute; inset: 0; background: #fff; opacity: 0; }
+    #haze { position: absolute; inset: 0; background: #b9bcbf; opacity: 0; }
     #status { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; font-weight: 700; text-shadow: 0 2px 6px #000; }
     #status h2 { margin: 0; font-size: 38px; letter-spacing: .08em; }
     #status p { margin: 4px 0 0; font-size: 17px; color: #e2e8f0; }
@@ -136,6 +148,12 @@
     #tReload { width: 48px; height: 48px; right: 158px; bottom: 44px; }
     #tSwap { width: 44px; height: 44px; right: 218px; bottom: 24px; }
     #tUse { width: 64px; height: 64px; right: 196px; bottom: 104px; background: rgba(250, 204, 21, .55); color: #111; }
+    #tBang { width: 48px; height: 48px; right: 118px; bottom: 198px; font-size: 11px; }
+    #tSmoke { width: 48px; height: 48px; right: 60px; bottom: 198px; font-size: 10px; }
+    #tMelee { width: 44px; height: 44px; right: 6px; bottom: 192px; font-size: 11px; }
+    body.touch #nades { display: none; }
+    body.touch #objective { top: 106px; font-size: 13px; }
+    body.touch #radio { bottom: auto; top: 158px; left: 10px; font-size: 12px; max-width: 34vw; }
     #tPause, #tView { width: 44px; height: 36px; top: 64px; border-radius: 10px; font-size: 12px; }
     #tPause { left: calc(50% - 48px); }
     #tView { left: calc(50% + 4px); }
@@ -192,7 +210,12 @@
         <div class="team thief-c"><b id="sThief">0</b> THIEVES</div>
     </div>
     <div id="feed"></div>
+    <div id="haze"></div>
     <div id="vignette"></div>
+    <div id="blind"></div>
+    <div id="objective" class="hidden"></div>
+    <div id="radio"></div>
+    <div id="points"></div>
     <div id="dmgdir"><i></i></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
     <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
@@ -203,6 +226,7 @@
     <div id="vitals">
         <div class="name" id="myName">PLAYER</div>
         <div id="hpbar"><div id="hpfill"></div></div>
+        <div id="stam"><i id="stamfill"></i></div>
         <div id="hptext">200 / 200 HP</div>
     </div>
     <div id="ammo">
@@ -210,6 +234,7 @@
         <div class="count"><span id="mag">30</span> <small>/ <span id="magmax">30</span></small></div>
         <div class="wname" id="wname">AK RUBBER RIFLE</div>
         <div id="slots"><span data-w="rifle">1 RIFLE</span><span data-w="shotgun">2 BEANBAG</span><span data-w="pistol">3 TASER</span></div>
+        <div id="nades"><span id="nBang"></span><span id="nSmoke"></span></div>
     </div>
     <div id="scoreboard" class="hidden card"></div>
 </div>
@@ -225,6 +250,9 @@
     <button class="tbtn" id="tCrouch">CROUCH</button>
     <button class="tbtn" id="tReload">R</button>
     <button class="tbtn hidden" id="tUse">HOLD</button>
+    <button class="tbtn" id="tBang">BANG</button>
+    <button class="tbtn" id="tSmoke">SMOKE</button>
+    <button class="tbtn" id="tMelee">HIT</button>
     <button class="tbtn" id="tSwap">⇄</button>
     <button class="tbtn" id="tView">VIEW</button>
     <button class="tbtn" id="tPause">II</button>
@@ -255,9 +283,10 @@
         <div class="row"><label for="sensInput">Look speed</label><input type="range" id="sensInput" min="0.3" max="2.5" step="0.05"></div>
         <button class="btn" id="btnPlay">PLAY</button>
         <div class="note" id="controlsNote">
-            <kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>L-Click</kbd> fire · <kbd>R-Click</kbd> aim down sights · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump (jump at a container, danfo or kiosk to climb it) · <kbd>C</kbd> crouch · <kbd>R</kbd> reload · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapons · <kbd>E</kbd> hold to arrest / revive · <kbd>V</kbd> first/third person · <kbd>Tab</kbd> scores · <kbd>Esc</kbd> pause
+            <kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>L-Click</kbd> fire · <kbd>R-Click</kbd> aim down sights · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump (jump at a container, danfo or kiosk to climb it) · <kbd>C</kbd> crouch, or slide while sprinting · <kbd>F</kbd> hit up close · <kbd>G</kbd> banger · <kbd>H</kbd> smoke · <kbd>R</kbd> reload · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapons · <kbd>E</kbd> hold to arrest / revive · <kbd>V</kbd> first/third person · <kbd>Tab</kbd> scores · <kbd>Esc</kbd> pause
         </div>
         <div class="note">Nobody dies in Oshodi. Players who get hit go <b>down</b>. Enemies hold <kbd>E</kbd> to arrest them for a point, and teammates hold <kbd>E</kbd> to revive. A downed player gets back up on their own if nobody reaches them.</div>
+        <div class="note">Watch for the <b>money bag</b>. Carry it to your own base for +3. Smoke hides you from the bots, crouching keeps your steps quiet, and looking away beats a banger.</div>
         <a class="back" href="index.html">← Back to the chase game</a>
     </div>
 </div>
@@ -320,15 +349,20 @@ const RULES = {
     arrestTime: 1.5, reviveTime: 2.2, reach: 2.2, regenDelay: 5, regenRate: 28, spawnShield: 3,
 };
 const DIFF = {
-    easy:   { react: 0.7,  err: 0.07,  turn: 3.2, burst: [2, 4], pause: [0.5, 0.9],  head: 0.05, sight: 50 },
-    normal: { react: 0.42, err: 0.045, turn: 5.0, burst: [3, 6], pause: [0.35, 0.7], head: 0.12, sight: 65 },
-    hard:   { react: 0.26, err: 0.027, turn: 7.5, burst: [4, 8], pause: [0.2, 0.45], head: 0.25, sight: 80 },
+    easy:   { react: 0.7,  err: 0.07,  turn: 3.2, burst: [2, 4], pause: [0.5, 0.9],  head: 0.05, sight: 50, nade: 0.03 },
+    normal: { react: 0.42, err: 0.045, turn: 5.0, burst: [3, 6], pause: [0.35, 0.7], head: 0.12, sight: 65, nade: 0.08 },
+    hard:   { react: 0.26, err: 0.027, turn: 7.5, burst: [4, 8], pause: [0.2, 0.45], head: 0.25, sight: 80, nade: 0.14 },
 };
 const WEAPONS = {
     rifle:   { name: 'AK RUBBER RIFLE', auto: true,  interval: 0.1,  dmg: 16, pellets: 1, spread: 0.014, ads: 0.004, mag: 30, reload: 2.2, range: 120, falloff: [30, 80, 0.6],  kick: 0.011, head: 1.6,  fov: 55, range_ai: 18 },
-    shotgun: { name: 'BEANBAG PUMP',    auto: false, interval: 0.85, dmg: 16, pellets: 8, spread: 0.065, ads: 0.05,  mag: 6,  reload: 2.6, range: 40,  falloff: [8, 26, 0.3],   kick: 0.05,  head: 1.25, fov: 65, range_ai: 7 },
+    shotgun: { name: 'BEANBAG PUMP',    auto: false, interval: 0.85, dmg: 16, pellets: 8, spread: 0.065, ads: 0.05,  mag: 6,  reload: 0.55, shells: true, range: 40,  falloff: [8, 26, 0.3],   kick: 0.05,  head: 1.25, fov: 65, range_ai: 7 },
     pistol:  { name: 'TASER PISTOL',    auto: false, interval: 0.2,  dmg: 24, pellets: 1, spread: 0.012, ads: 0.005, mag: 12, reload: 1.5, range: 50,  falloff: [15, 40, 0.5],  kick: 0.022, head: 1.5,  fov: 60, range_ai: 12, stun: 0.7 },
 };
+const MELEE = { dmg: 75, pellets: 1, falloff: [9, 10, 1], head: 1, stun: 0.9, reach: 2.3, interval: 0.85 };
+const NADES = { bang: 2, smoke: 1 };          // carried by everyone; topped up on respawn or by visiting your base
+const NADE_G = 14, SMOKE_R = 4.2, SMOKE_LIFE = 11, BANG_R = 13;
+const STAMINA = { run: 6.5, rest: 4, wait: 0.8 }; // seconds of sprint, seconds to refill, pause before refilling
+const BAG = { first: 25, again: 30, points: 3, slow: 0.86 };
 const WEAPON_ORDER = ['rifle', 'shotgun', 'pistol'];
 const NAMES = [
     ['Sgt. Musa', 'Insp. Adaeze', 'Cpl. Tunde', 'Officer Ngozi', 'ASP Bello', 'Cpl. Emeka', 'Sgt. Funke'],
@@ -2336,6 +2370,45 @@ function worldFlash(pos) {
     s.visible = true;
     fx.push({ obj: s, t: 0, life: 0.05, kind: 'flash' });
 }
+// Impact marks and spent cases: one instanced mesh each, recycled oldest first
+const _im = new THREE.Matrix4(), _iq = new THREE.Quaternion(), _iv = new V3(), _is = new V3(), _fwd = new V3(0, 0, 1);
+const instanced = (geo, mat, n) => {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.frustumCulled = false; _im.makeScale(0, 0, 0);
+    for (let i = 0; i < n; i++) m.setMatrixAt(i, _im);
+    scene.add(m); return m;
+};
+const marks = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texPuff, color: 0x14110e, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 90);
+let markIdx = 0;
+function impactMark(pos, n, size) {
+    _iv.set(n.x, n.y, n.z);
+    _iq.setFromUnitVectors(_fwd, _iv);
+    _iv.multiplyScalar(0.012).add(pos);
+    marks.setMatrixAt(markIdx++ % 90, _im.compose(_iv, _iq, _is.setScalar(size)));
+    marks.instanceMatrix.needsUpdate = true;
+}
+const cases = instanced(new THREE.CylinderGeometry(0.007, 0.007, 0.034, 6), new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.8, roughness: 0.35 }), 40);
+const caseSim = Array.from({ length: 40 }, () => ({ p: new V3(), v: new V3(), a: 0, w: 0, floor: 0, t: 0 }));
+let caseIdx = 0;
+function ejectCase(c, from, scale) {
+    const k = caseSim[caseIdx++ % 40], cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+    k.p.set(from.x + sn * 0.35, from.y, from.z + cs * 0.35);
+    k.v.set(cs * rand(1.4, 2.4), rand(1.6, 2.6), -sn * rand(1.4, 2.4));
+    k.a = Math.random() * 6; k.w = rand(12, 28); k.floor = c.pos.y + 0.02; k.t = 5; k.s = scale;
+}
+function updateCases(dt) {
+    let any = false;
+    for (let i = 0; i < 40; i++) {
+        const k = caseSim[i];
+        if (k.t <= 0) continue;
+        any = true; k.t -= dt;
+        k.v.y -= 12 * dt; k.p.addScaledVector(k.v, dt);
+        if (k.p.y < k.floor) { k.p.y = k.floor; k.v.set(k.v.x * 0.4, k.v.y < -1 ? -k.v.y * 0.3 : 0, k.v.z * 0.4); k.w *= 0.4; }
+        k.a += k.w * dt;
+        cases.setMatrixAt(i, _im.compose(k.p, _iq.setFromAxisAngle(_iv.set(0.7, 0, 0.7), Math.PI / 2 + (k.w > 0.5 ? k.a : 0)), _is.setScalar(k.t > 0 ? k.s : 0)));
+    }
+    if (any) cases.instanceMatrix.needsUpdate = true;
+}
 const textTexCache = new Map();
 function textTexture(text, color, bg) {
     const key = text + color + bg;
@@ -2403,6 +2476,7 @@ function updateFx(dt) {
         else if (f.kind === 'float') { f.obj.position.y += dt * 0.8; f.obj.material.opacity = 1 - k * k; }
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 400);
+    updateCases(dt);
 }
 
 // ==========================================================================
@@ -2422,7 +2496,41 @@ const SFX = {
             for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         } catch { this.ctx = null; }
     },
-    shot(kind, dist = 0) {
+    // Sounds in the world come from the side they happen on
+    from(pos) {
+        if (!pos || !this.ctx.createStereoPanner) return this.master;
+        const dx = pos.x - camera.position.x, dz = pos.z - camera.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.6) return this.master;
+        const e = camera.matrixWorld.elements, p = this.ctx.createStereoPanner();
+        p.pan.value = clamp((dx * e[0] + dz * e[2]) / d, -1, 1) * 0.85;
+        p.connect(this.master);
+        return p;
+    },
+    burst(freq, dur, vol, pos = null, type = 'lowpass', to = 0, delay = 0) {
+        if (!this.ctx) return;
+        const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = this.noise; f.type = type; f.frequency.setValueAtTime(freq, t);
+        if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(f).connect(g).connect(this.from(pos));
+        src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+    },
+    step(c) {
+        const own = c.isPlayer, d = own ? 0 : camera.position.distanceTo(c.pos);
+        if (d > 24 || c.crouch) return;
+        this.burst(c.speedXZ > 6 ? 900 : 620, 0.07, (own ? 0.07 : 0.3) * (c.speedXZ > 6 ? 1.3 : 1) / (1 + d / 5), own ? null : c.pos, 'lowpass', 160);
+    },
+    whiz(pos) { this.burst(rand(2600, 4200), 0.11, 0.3, pos, 'bandpass', 900); },
+    pump() { this.burst(1800, 0.06, 0.2, null, 'bandpass', 0, 0.28); this.burst(2600, 0.06, 0.2, null, 'bandpass', 0, 0.42); },
+    shell() { this.burst(2200, 0.05, 0.16, null, 'bandpass'); },
+    swing() { this.burst(700, 0.16, 0.2, null, 'bandpass', 1800); },
+    thud(pos) { this.burst(500, 0.14, 0.5, pos, 'lowpass', 90); },
+    slide() { this.burst(1500, 0.55, 0.16, null, 'bandpass', 500); },
+    clink(pos) { const d = camera.position.distanceTo(pos); if (d < 25) this.burst(4200, 0.04, 0.25 / (1 + d / 6), pos, 'bandpass'); },
+    bang(pos) { const v = 1 / (1 + camera.position.distanceTo(pos) / 14); this.burst(5000, 0.6, v, pos, 'lowpass', 120); this.burst(180, 0.35, v, pos); },
+    hiss(pos) { this.burst(3800, 1.6, 0.3 / (1 + camera.position.distanceTo(pos) / 8), pos, 'highpass'); },
+    ring(k) { this.blip(3100, 2.2 * k, 'sine', 0.09 * k); },
+    shot(kind, dist = 0, pos = null) {
         if (!this.ctx) return;
         const vol = 1 / (1 + dist / 12);
         if (vol < 0.04) return;
@@ -2434,12 +2542,13 @@ const SFX = {
         const g = c.createGain();
         const peak = (kind === 'shotgun' ? 0.95 : kind === 'pistol' ? 0.4 : 0.55) * vol;
         g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'shotgun' ? 0.35 : 0.16));
-        src.connect(f).connect(g).connect(this.master);
+        const out = this.from(pos);
+        src.connect(f).connect(g).connect(out);
         src.start(t, Math.random() * 0.5); src.stop(t + 0.4);
         const o = c.createOscillator(); o.type = 'sine';
         o.frequency.setValueAtTime(kind === 'shotgun' ? 110 : 160, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
         const og = c.createGain(); og.gain.setValueAtTime(peak * 0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-        o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.16);
+        o.connect(og).connect(out); o.start(t); o.stop(t + 0.16);
     },
     blip(freq, dur, type = 'sine', vol = 0.15, to = 0, delay = 0) {
         if (!this.ctx) return;
@@ -2481,7 +2590,10 @@ class Character {
         for (const k of WEAPON_ORDER) this.weapons[k] = { mag: WEAPONS[k].mag };
         this.weapon = 'rifle'; this.cool = 0; this.reloadT = 0; this.switchT = 0; this.bloom = 0; this.ads = false; this.sprinting = false;
         this.interact = null; this.interactT = 0;
-        this.stats = { downs: 0, arrests: 0, revives: 0, arrested: 0 };
+        this.stats = { downs: 0, arrests: 0, revives: 0, arrested: 0, points: 0 };
+        this.nades = { ...NADES }; this.resupplyT = 0; this.throwT = 0; this.meleeT = 0;
+        this.stamina = 1; this.staminaWait = 0; this.winded = false; this.slideT = 0; this.slideDir = new V3(); this.slideCool = 0;
+        this.limp = 0; this.streak = 0; this.adrenaline = 0; this.hurtBy = new Map(); this.landed = 0; this.reloadDur = 1;
         this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50 - seed * 3, 0));
         this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(CAP_HALF, CAP_R).setCollisionGroups(GROUP_CHAR), this.body);
         colliderToChar.set(this.collider.handle, this);
@@ -2596,7 +2708,7 @@ function moveChar(c, wx, wz, speed, jump, dt) {
         c.body.setNextKinematicTranslation({ x: c.pos.x, y: c.pos.y + c.capC, z: c.pos.z });
         return;
     }
-    const accel = c.grounded ? 14 : 3;
+    const accel = c.slideT > 0 ? 40 : c.grounded ? 14 : 3, wasUp = !c.grounded, fall = c.vy;
     const k = 1 - Math.exp(-accel * dt);
     c.vel.x += (wx * speed - c.vel.x) * k;
     c.vel.z += (wz * speed - c.vel.z) * k;
@@ -2608,6 +2720,7 @@ function moveChar(c, wx, wz, speed, jump, dt) {
     c.ctrl.computeColliderMovement(c.collider, want, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, MOVE_FILTER[c.team]);
     const m = c.ctrl.computedMovement();
     c.grounded = c.ctrl.computedGrounded();
+    if (c.grounded && wasUp && fall < -5) c.landed = -fall;
     if (c.grounded && c.vy < 0) c.vy = -1;
     if (!c.grounded && c.vy > 0 && m.y < want.y * 0.5) c.vy = 0;
     c.pos.x += m.x; c.pos.y += m.y; c.pos.z += m.z;
@@ -2684,8 +2797,11 @@ function currentSpread(c) {
     let s = (c.ads ? W.ads : W.spread) * (c.crouch && c.grounded ? 0.6 : 1);
     s += Math.min(c.speedXZ / 7, 1) * (c.ads ? 0.008 : 0.022);
     if (!c.grounded) s += 0.04;
+    if (c.slideT > 0) s += 0.02;
     return s + c.bloom;
 }
+// How much wounds, stuns and loot slow someone down
+const slowed = (c) => (c.stun > 0 ? 0.5 : 1) * (c.limp > 0 ? 0.75 : 1) * (bag.carrier === c ? BAG.slow : 1) * (c.adrenaline > 0 ? 1.1 : 1);
 function muzzleWorld(c, out) {
     const gun = c.model.guns[c.weapon];
     gun.updateWorldMatrix(true, false);
@@ -2704,7 +2820,7 @@ function fireWeapon(c, origin, dir, muzzle, startT = 0) {
     for (let p = 0; p < W.pellets; p++) {
         const d = perturb(_d.copy(dir), spread);
         const o = { x: origin.x + d.x * startT, y: origin.y + d.y * startT, z: origin.z + d.z * startT };
-        const hit = world.castRay(new RAPIER.Ray(o, { x: d.x, y: d.y, z: d.z }), W.range, true, undefined, RAY_SHOT, c.collider);
+        const hit = world.castRayAndGetNormal(new RAPIER.Ray(o, { x: d.x, y: d.y, z: d.z }), W.range, true, undefined, RAY_SHOT, c.collider);
         const dist = hit ? hit.timeOfImpact : W.range;
         _e.set(o.x + d.x * dist, o.y + d.y * dist, o.z + d.z * dist);
         if (hit) {
@@ -2720,18 +2836,261 @@ function fireWeapon(c, origin, dir, muzzle, startT = 0) {
                 }
             } else {
                 puff(_e, 0xcbbfa8, 0.35);
+                if (_e.distanceToSquared(camera.position) < 1600) impactMark(_e, hit.normal, W.pellets > 1 ? 0.07 : 0.1);
             }
         }
+        if (p === 0) nearMiss(c, o, d, dist);
         if (p < 3) tracer(muzzle, _e);
     }
     worldFlash(muzzle);
     const camDist = camera.position.distanceTo(muzzle);
     if (camDist < 30) { flashLight.position.copy(muzzle); flashLight.intensity = 25; }
-    SFX.shot(c.weapon, c.isPlayer ? 0 : camDist);
+    SFX.shot(c.weapon, c.isPlayer ? 0 : camDist, c.isPlayer ? null : c.pos);
+    if (c.isPlayer && W.shells) SFX.pump();
+    if (camDist < 18 && c.weapon !== 'pistol') ejectCase(c, muzzle, W.shells ? 1.9 : 1);
     if (c.isPlayer && hitResult) hud.hitmarker(hitResult);
     if (dealt) for (const [t, e] of dealt) {
         damageNumber(new V3(t.pos.x + rand(-0.3, 0.3), t.pos.y + headLine(t) + 0.45, t.pos.z + rand(-0.3, 0.3)), Math.round(e.dmg), e.head);
     }
+}
+// Rounds cracking past: the player hears and feels them, bots duck and lose their aim for a moment
+function nearMiss(c, o, d, dist) {
+    for (const t of chars) {
+        if (t.team === c.team || t.state !== 'active') continue;
+        const rx = t.pos.x - o.x, ry = t.pos.y + 1.4 - o.y, rz = t.pos.z - o.z, along = rx * d.x + ry * d.y + rz * d.z;
+        if (along < 2 || along > dist - 0.3) continue;
+        const off = Math.hypot(rx - d.x * along, ry - d.y * along, rz - d.z * along);
+        if (off > 1.3 || off < 0.3) continue;
+        if (t.isPlayer) { SFX.whiz(_iv.set(o.x + d.x * along, 0, o.z + d.z * along)); camState.shake = Math.min(1, camState.shake + 0.35); }
+        else if (t.ai) { t.ai.suppressT = 0.7; t.ai.onHurt(c); }
+    }
+}
+// Points are for bragging rights and the scoreboard; arrests and money bags win the match
+function award(c, pts, why) {
+    c.stats.points += pts;
+    if (!c.isPlayer) return;
+    const div = document.createElement('div');
+    div.textContent = `+${pts} ${why}`;
+    $('points').prepend(div);
+    while ($('points').children.length > 4) $('points').lastChild.remove();
+    setTimeout(() => div.remove(), 1500);
+}
+function meleeAttack(c) {
+    if (c.state !== 'active' || c.meleeT > 0 || c.throwT > 0 || c.mantle || c.interact) return;
+    c.meleeT = MELEE.interval; c.reloadT = 0; c.shield = 0; c.lastShotAt = Math.max(c.lastShotAt, gameTime - 0.6);
+    c.cool = Math.max(c.cool, 0.45);
+    if (c.isPlayer) SFX.swing();
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+    let best = null, bd = MELEE.reach;
+    for (const o of chars) {
+        if (o.team === c.team || o.state !== 'active' || Math.abs(o.pos.y - c.pos.y) > 1.2) continue;
+        const d = flatDist(o.pos, c.pos);
+        if (d < bd && ((o.pos.x - c.pos.x) * fx + (o.pos.z - c.pos.z) * fz) / Math.max(d, 0.01) > 0.6 && hasLOS(c.eye(new V3()), o.pos, 1.1)) { bd = d; best = o; }
+    }
+    if (!best) return;
+    const at = new V3(best.pos.x, best.pos.y + 1.1, best.pos.z), res = damage(best, c, MELEE, bd, at);
+    if (res === 'shield') return;
+    best.vel.x += fx * 5; best.vel.z += fz * 5;
+    puff(at, 0xffffff, 0.4, 0.25); SFX.thud(c.isPlayer ? null : at);
+    if (c.isPlayer) { hud.hitmarker(res); damageNumber(at.setY(best.pos.y + 2), Math.round(best.lastDmg), false); camState.shake = 0.4; }
+}
+
+// ---------- Throwables: bangers blind and deafen, smoke blocks sight (bots can't see through it either) ----------
+const nades = [];
+const nadeGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.13, 10);
+const nadeMat = { bang: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 }), smoke: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.6 }) };
+const texSmoke = makeTex(256, 256, (g, w) => {
+    g.clearRect(0, 0, w, w);
+    const R = mulberry32(5);
+    for (let i = 0; i < 90; i++) { // lumpy billows that thin out towards the rim
+        const a = R() * 6.283, q = Math.sqrt(R()) * 78, x = w / 2 + Math.cos(a) * q, y = w / 2 + Math.sin(a) * q, rad = 16 + R() * 30, v = 170 + (R() * 85 | 0);
+        const gr = g.createRadialGradient(x, y - rad * 0.2, 0, x, y, rad);
+        gr.addColorStop(0, `rgba(${v},${v},${v},${0.34 * (1 - q / 110)})`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+        g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+}, false);
+const cloudPool = Array.from({ length: 4 }, () => {
+    const g = new THREE.Group(), mats = [0, 1, 2].map((i) => new THREE.SpriteMaterial({ map: texSmoke, rotation: i * 2.1, transparent: true, opacity: 0, depthWrite: false })), mat = mats[0];
+    for (let i = 0; i < 16; i++) {
+        const a = i * 2.4, q = Math.sqrt((i + 0.5) / 16) * SMOKE_R * 0.72, sp = new THREE.Sprite(mats[i % 3]);
+        sp.position.set(Math.cos(a) * q, 0.75 + ((i * 7) % 16) / 16 * (3.1 - q * 0.45), Math.sin(a) * q);
+        sp.scale.setScalar(3.6 + (i % 5) * 0.45);
+        g.add(sp);
+    }
+    g.visible = false; scene.add(g);
+    return { g, mat, mats, t: 0, on: false, pos: g.position };
+});
+let cloudIdx = 0;
+nightHooks.push((n) => { for (const c of cloudPool) c.mats.forEach((m, i) => m.color.setScalar((0.72 - i * 0.09) * (1 - 0.78 * n))); });
+function throwNade(c, kind, vel) {
+    if (c.state !== 'active' || c.nades[kind] <= 0 || c.throwT > 0 || c.mantle || c.interact) return false;
+    c.nades[kind]--; c.throwT = 0.5; c.cool = Math.max(c.cool, 0.5); c.reloadT = 0; c.shield = 0;
+    const mesh = new THREE.Mesh(nadeGeo, nadeMat[kind]);
+    c.eye(mesh.position); mesh.position.y -= 0.1;
+    scene.add(mesh);
+    nades.push({ kind, mesh, pos: mesh.position, vel, t: kind === 'bang' ? 1.5 : 1.2, by: c });
+    if (c.isPlayer) SFX.swing();
+    return true;
+}
+function playerThrow(kind) {
+    if (!player || gameState !== 'playing') return;
+    const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(15);
+    dir.y += 3; dir.x += player.vel.x * 0.5; dir.z += player.vel.z * 0.5;
+    if (!throwNade(player, kind, dir) && player.nades[kind] <= 0) SFX.click();
+}
+function updateNades(dt) {
+    for (let i = nades.length - 1; i >= 0; i--) {
+        const n = nades[i];
+        n.t -= dt; n.vel.y -= NADE_G * dt;
+        let left = dt;
+        for (let k = 0; k < 2 && left > 1e-4; k++) {
+            const v = n.vel.length();
+            if (v < 0.01) break;
+            const hit = world.castRayAndGetNormal(new RAPIER.Ray(n.pos, { x: n.vel.x / v, y: n.vel.y / v, z: n.vel.z / v }), v * left + 0.06, true, undefined, RAY_STATIC_ONLY);
+            if (!hit) { n.pos.addScaledVector(n.vel, left); break; }
+            const go = Math.max(0, hit.timeOfImpact - 0.06);
+            n.pos.addScaledVector(n.vel, go / v); left -= go / v;
+            const dn = n.vel.x * hit.normal.x + n.vel.y * hit.normal.y + n.vel.z * hit.normal.z;
+            if (dn >= 0) { n.pos.x += hit.normal.x * 0.07; n.pos.y += hit.normal.y * 0.07; n.pos.z += hit.normal.z * 0.07; break; }
+            n.vel.x -= 1.4 * dn * hit.normal.x; n.vel.y -= 1.4 * dn * hit.normal.y; n.vel.z -= 1.4 * dn * hit.normal.z;
+            n.vel.multiplyScalar(0.72);
+            if (dn < -2) SFX.clink(n.pos);
+        }
+        n.mesh.rotation.x += n.vel.length() * dt * 2;
+        if (n.t > 0) continue;
+        scene.remove(n.mesh); nades.splice(i, 1);
+        if (n.kind === 'bang') detonate(n); else {
+            const c = cloudPool[cloudIdx++ % cloudPool.length];
+            c.on = true; c.t = 0; c.g.visible = true; c.pos.set(n.pos.x, n.pos.y - 0.1, n.pos.z);
+            SFX.hiss(n.pos);
+        }
+    }
+    for (const c of cloudPool) {
+        if (!c.on) continue;
+        c.t += dt;
+        const k = clamp(c.t / 0.9, 0, 1);
+        c.g.scale.setScalar(0.25 + 0.75 * k); c.g.rotation.y += dt * 0.06;
+        const op = 0.95 * k * clamp((SMOKE_LIFE - c.t) / 2.5, 0, 1);
+        c.mats.forEach((m, i) => { m.opacity = op; m.rotation += dt * (i - 1) * 0.12; });
+        if (c.t >= SMOKE_LIFE) { c.on = false; c.g.visible = false; }
+    }
+}
+function detonate(n) {
+    worldFlash(n.pos); puff(n.pos, 0xffffff, 2.2, 0.5);
+    flashLight.position.copy(n.pos).y += 0.4; flashLight.intensity = 90;
+    SFX.bang(n.pos);
+    for (const t of chars) {
+        if (t.state !== 'active' || (t.team === n.by.team && t !== n.by)) continue;
+        const d = t.pos.distanceTo(n.pos);
+        if (d > BANG_R || baseSafe(t) || t.shield > 0) continue;
+        const from = new V3(n.pos.x, n.pos.y + 0.15, n.pos.z);
+        if (!hasLOS(from, t.pos, lerp(EYE, EYE_CROUCH, t.crouchT))) continue;
+        const facing = (-(n.pos.x - t.pos.x) * Math.sin(t.yaw) - (n.pos.z - t.pos.z) * Math.cos(t.yaw)) / Math.max(d, 0.5);
+        const k = clamp(1.25 - d / BANG_R, 0, 1) * (facing > 0.2 || d < 2.5 ? 1 : 0.4); // looking away saves your eyes
+        t.stun = Math.max(t.stun, k * 1.6);
+        if (t.isPlayer) { camState.blind = Math.max(camState.blind, k * 1.35); camState.shake = 1; SFX.ring(k); }
+        else {
+            t.ai.blind(k * 2.8);
+            if (n.by.isPlayer) award(n.by, 25, 'BLINDED');
+        }
+    }
+}
+function smokeBetween(ax, ay, az, bx, by, bz) {
+    for (const c of cloudPool) {
+        if (!c.on || c.t < 0.5 || c.t > SMOKE_LIFE - 1.2) continue;
+        const dx = bx - ax, dy = by - ay, dz = bz - az, px = c.pos.x - ax, py = c.pos.y + 1.4 - ay, pz = c.pos.z - az;
+        const k = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
+        if (Math.hypot(px - dx * k, py - dy * k, pz - dz * k) < SMOKE_R * 0.75) return true;
+    }
+    return false;
+}
+
+// ---------- The money bag: a Ghana-must-go full of cash. Carry it to your own base for bonus points ----------
+const bag = { state: 'none', t: BAG.first, carrier: null, pos: new V3(), mesh: null, tag: null };
+{
+    const tex = makeTex(128, 128, (g, w, h) => {
+        g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 8; i++) for (const v of [0, 1]) {
+            g.fillStyle = i % 2 ? 'rgba(29,78,216,.6)' : 'rgba(220,38,38,.6)';
+            if (v) g.fillRect(i * 16, 0, 8, h); else g.fillRect(0, i * 16, w, 8);
+        }
+    });
+    bag.mesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.34), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    bag.mesh.castShadow = true; bag.mesh.visible = false; scene.add(bag.mesh);
+    bag.tag = makeLabel('₦ MONEY BAG', '#fde047', 'rgba(0,0,0,.55)', false);
+    bag.tag.visible = false; scene.add(bag.tag);
+}
+function dropBag() {
+    const c = bag.carrier;
+    bag.state = 'ground'; bag.carrier = null;
+    bag.pos.copy(c.pos);
+    const hit = world.castRay(new RAPIER.Ray({ x: c.pos.x, y: c.pos.y + 0.6, z: c.pos.z }, { x: 0, y: -1, z: 0 }), 8, true, undefined, RAY_STATIC_ONLY);
+    if (hit) bag.pos.y = c.pos.y + 0.6 - hit.timeOfImpact;
+}
+function resetBag(t) { bag.state = 'none'; bag.t = t; bag.carrier = null; bag.mesh.visible = bag.tag.visible = false; }
+function updateBag(dt) {
+    if (bag.state === 'none') {
+        bag.t -= dt;
+        if (bag.t > 0) return;
+        const cell = nearestFree(cellOf(rand(-3, 3), pick([-22, -14, -5, 5, 14, 22])));
+        bag.pos.set(cellX(cell), 0, cellZ(cell));
+        const hit = world.castRay(new RAPIER.Ray({ x: bag.pos.x, y: 1.8, z: bag.pos.z }, { x: 0, y: -1, z: 0 }), 3, true, undefined, RAY_STATIC_ONLY);
+        if (hit) bag.pos.y = 1.8 - hit.timeOfImpact;
+        bag.state = 'ground';
+        hud.big('MONEY BAG!', `Carry it to your base for +${BAG.points}`); SFX.beep(true);
+    }
+    if (bag.state === 'carried') {
+        const c = bag.carrier;
+        if (c.state !== 'active') dropBag();
+        else if (inBase(c.pos, c.team)) {
+            score[c.team] += BAG.points;
+            award(c, 300, 'MONEY SECURED');
+            hud.feed(c, '💰', c);
+            hud.big(c.team === player.team ? 'MONEY SECURED' : 'THEY GOT THE MONEY', `+${BAG.points} ${TEAMS[c.team].name}`);
+            SFX.beep(c.team === player.team);
+            resetBag(BAG.again);
+            if (score[c.team] >= RULES.scoreLimit) endMatch();
+            return;
+        }
+    } else for (const c of chars) {
+        if (c.state !== 'active' || c.interact || flatDist(c.pos, bag.pos) > 1.3 || Math.abs(c.pos.y - bag.pos.y) > 1.3) continue;
+        bag.state = 'carried'; bag.carrier = c;
+        if (c.isPlayer) { hud.big('YOU HAVE THE MONEY', 'Run it to your base!'); award(c, 50, 'BAG PICKED UP'); }
+        else say(c, 'bag');
+        SFX.click();
+        break;
+    }
+    const c = bag.carrier, m = bag.mesh;
+    m.scale.setScalar(c ? 0.72 : 1);
+    if (c) {
+        const b = 0.29, y = lerp(1.24, 0.9, c.crouchT);
+        bag.pos.copy(c.pos);
+        m.position.set(c.pos.x + Math.sin(c.yaw) * b, c.pos.y + y, c.pos.z + Math.cos(c.yaw) * b);
+        m.rotation.set(0.1, c.yaw, 0.12);
+        m.visible = !(c.isPlayer && activeView() === 'fps');
+    } else { m.position.set(bag.pos.x, bag.pos.y + 0.22, bag.pos.z); m.rotation.set(0, bag.pos.x * 3, 0); m.visible = true; }
+    bag.tag.visible = !(c && c.isPlayer);
+    bag.tag.position.set(m.position.x, bag.pos.y + (c ? 2.35 : 1.2) + Math.sin(gameTime * 3) * 0.05, m.position.z);
+}
+
+// ---------- Radio calls from teammates ----------
+const LINES = {
+    contact: [['Contact! I don see am!', 'Suspect ahead!', 'Eyes on target!'], ['Olopa dey here!', 'I see police o!', 'Dem don show!']],
+    down: [['Suspect down! Cuff am!', 'One down, move in!'], ['Officer don fall!', 'E don go down! Tie am!']],
+    hurt: [['I dey take fire! Cover me!', 'They pin me down!'], ['Dem wan finish me o!', 'Cover me abeg!']],
+    bang: [['Flash out!', 'Banger going in!'], ['Knockout dey come!', 'Cover your ear!']],
+    bag: [['I have the money, escort me!', 'Evidence secured, moving!'], ['Money don land! Cover me!', 'I carry the bag, make we run!']],
+};
+let radioT = 0;
+function say(c, key) {
+    if (!player || c.isPlayer || c.team !== player.team || gameTime < radioT) return;
+    radioT = gameTime + 2.5;
+    const div = document.createElement('div');
+    div.innerHTML = `<span class="${TEAMS[c.team].cls}">${escapeHtml(c.name)}:</span> ${escapeHtml(pick(LINES[key][c.team]))}`;
+    $('radio').append(div);
+    while ($('radio').children.length > 2) $('radio').firstChild.remove();
+    setTimeout(() => div.remove(), 3500);
+    SFX.burst(2400, 0.05, 0.05, null, 'bandpass');
 }
 const baseSafe = (c) => inBase(c.pos, c.team) && gameTime - c.lastShotAt > 1.5;
 function damage(t, attacker, W, dist, point) {
@@ -2739,7 +3098,10 @@ function damage(t, attacker, W, dist, point) {
     const [f0, f1, minMul] = W.falloff;
     let dmg = W.dmg * (dist <= f0 ? 1 : dist >= f1 ? minMul : 1 - (1 - minMul) * (dist - f0) / (f1 - f0));
     const head = point.y > t.pos.y + headLine(t);
+    const leg = !head && point.y < t.pos.y + lerp(0.72, 0.42, t.crouchT);
     if (head) dmg *= W.head;
+    if (leg) { dmg *= 0.8; t.limp = 1.3; } // leg hits hurt less but slow you down
+    t.hurtBy.set(attacker, (t.hurtBy.get(attacker) || 0) + dmg);
     t.hp -= dmg;
     t.lastDmg = dmg;
     t.sinceHurt = 0;
@@ -2748,25 +3110,36 @@ function damage(t, attacker, W, dist, point) {
     if (W.stun) t.stun = W.stun;
     if (t.isPlayer) hud.hurt(attacker);
     if (t.ai) t.ai.onHurt(attacker);
-    if (t.hp <= 0) { goDown(t, attacker); return 'down'; }
+    if (t.hp <= 0) { goDown(t, attacker, head); return 'down'; }
     if (attacker.isPlayer) SFX.hit(head);
     return head ? 'head' : 'hit';
 }
-function goDown(t, by) {
+function goDown(t, by, head = false) {
+    t.streak = 0; t.slideT = 0; t.adrenaline = 0;
     t.state = 'downed'; t.hp = 0; t.downTimer = RULES.downTime;
     t.interact = null; t.interactT = 0; t.reloadT = 0; t.ads = false; t.mantle = null;
     dropFromPerch(t);
     setCrouch(t, true); // kneeling hitbox
     by.stats.downs++;
     hud.feed(by, '💥', t);
-    if (by.isPlayer) { SFX.down(); hud.big(`DOWNED ${t.name.toUpperCase()}`, 'Hold E on them to arrest'); }
+    award(by, head ? 150 : 100, head ? 'HEADSHOT DOWN' : 'DOWNED');
+    for (const [c, dmg] of t.hurtBy) if (c !== by && c.team !== t.team && dmg >= 40) award(c, 50, 'ASSIST');
+    t.hurtBy.clear();
+    by.streak++;
+    if (by.isPlayer) {
+        SFX.down();
+        const quick = gameTime - (by.lastDownAt ?? -99) < 5; by.multi = quick ? by.multi + 1 : 1; by.lastDownAt = gameTime;
+        hud.big(by.multi >= 3 ? 'OGA AT THE TOP!' : by.multi === 2 ? 'DOUBLE TROUBLE!' : `DOWNED ${t.name.toUpperCase()}`, 'Get close and hold to arrest');
+        if (by.streak === 3) { hud.revealT = gameTime + 14; hud.big('3 IN A ROW: INFORMANT', 'Enemies show on your map'); }
+        if (by.streak === 5) { by.adrenaline = 15; hud.big('5 IN A ROW: ADRENALINE', 'Faster, endless stamina, quick healing'); }
+    } else say(by, 'down');
     if (t.isPlayer) SFX.down();
 }
 function arrest(t, by) {
     t.state = 'arrested'; t.respawnTimer = RULES.respawn;
     t.collider.setEnabled(false);
     t.model.root.visible = false;
-    by.stats.arrests++; t.stats.arrested++;
+    by.stats.arrests++; t.stats.arrested++; award(by, 200, by.team === POLICE ? 'ARREST' : 'TIED UP');
     score[by.team]++;
     hud.feed(by, '🔗', t);
     floatText(new V3(t.pos.x, t.pos.y + 1.4, t.pos.z), by.team === POLICE ? 'ARRESTED!' : 'TIED UP!', '#fde68a');
@@ -2778,7 +3151,7 @@ function arrest(t, by) {
 function revive(t, by) {
     t.state = 'active'; t.hp = RULES.reviveHp; t.sinceHurt = 0; t.shield = 0.5;
     if (!(t.isPlayer && crouchToggle)) setCrouch(t, false);
-    by.stats.revives++;
+    by.stats.revives++; award(by, 100, 'REVIVE');
     hud.feed(by, '🤝', t);
     if (by.isPlayer || t.isPlayer) SFX.revive();
 }
@@ -2790,6 +3163,7 @@ function respawn(c) {
     c.state = 'active'; c.hp = RULES.maxHp; c.shield = RULES.spawnShield; c.sinceHurt = 99; c.stun = 0;
     for (const k of WEAPON_ORDER) c.weapons[k].mag = WEAPONS[k].mag;
     c.reloadT = 0; c.cool = 0; c.bloom = 0;
+    c.nades = { ...NADES }; c.stamina = 1; c.winded = false; c.slideT = 0; c.limp = 0; c.throwT = 0; c.meleeT = 0; c.hurtBy.clear();
     c.collider.setEnabled(true);
     c.model.root.visible = true;
     c.yaw = c.team === POLICE ? -Math.PI / 2 : Math.PI / 2;
@@ -2824,32 +3198,47 @@ function weaponTick(c, dt) {
     if (c.switchT > 0) c.switchT -= dt;
     if (c.reloadT > 0) {
         c.reloadT -= dt;
-        if (c.reloadT <= 0) { c.reloadT = 0; c.weapons[c.weapon].mag = WEAPONS[c.weapon].mag; }
+        if (c.reloadT <= 0) {
+            const W = WEAPONS[c.weapon], st = c.weapons[c.weapon];
+            c.reloadT = 0;
+            if (W.shells) { // one shell at a time; firing stops the reload
+                st.mag++;
+                if (c.isPlayer) SFX.shell();
+                if (st.mag < W.mag) c.reloadT = c.reloadDur;
+            } else st.mag = W.mag;
+        }
+    }
+    c.meleeT = Math.max(0, c.meleeT - dt); c.throwT = Math.max(0, c.throwT - dt); c.limp = Math.max(0, c.limp - dt); c.adrenaline = Math.max(0, c.adrenaline - dt);
+    c.resupplyT -= dt;
+    if (c.resupplyT <= 0 && c.state === 'active' && inBase(c.pos, c.team) && (c.nades.bang < NADES.bang || c.nades.smoke < NADES.smoke)) {
+        c.nades = { ...NADES }; c.resupplyT = 25;
+        if (c.isPlayer) { hud.big('RESUPPLIED'); SFX.reload(); }
     }
 }
 function startReload(c) {
     const W = WEAPONS[c.weapon];
     if (c.reloadT > 0 || c.weapons[c.weapon].mag >= W.mag || c.state !== 'active') return;
-    c.reloadT = W.reload;
+    c.reloadT = c.reloadDur = W.reload * (!W.shells && c.weapons[c.weapon].mag > 0 ? 0.8 : 1); // no need to rack the bolt if a round is left
     if (c.isPlayer) SFX.reload();
 }
 function switchWeapon(c, k) {
     if (c.weapon === k || c.state !== 'active') return;
     c.weapon = k; c.reloadT = 0; c.switchT = 0.35; c.cool = Math.max(c.cool, 0.2);
 }
-function canFire(c) { return c.state === 'active' && c.cool <= 0 && c.reloadT <= 0 && c.switchT <= 0 && !c.interact; }
+function canFire(c) { return c.state === 'active' && c.cool <= 0 && c.reloadT <= 0 && c.switchT <= 0 && c.throwT <= 0 && !c.interact; }
 function hasLOS(from, toPos, toY) {
     _o.copy(from);
     _d.set(toPos.x, toPos.y + toY, toPos.z).sub(_o);
     const dist = _d.length();
     _d.divideScalar(dist);
     const hit = world.castRay(new RAPIER.Ray({ x: _o.x, y: _o.y, z: _o.z }, { x: _d.x, y: _d.y, z: _d.z }), dist, true, undefined, RAY_STATIC_ONLY);
-    return !hit || hit.timeOfImpact >= dist - 0.25;
+    return (!hit || hit.timeOfImpact >= dist - 0.25) && !smokeBetween(from.x, from.y, from.z, toPos.x, toPos.y + toY, toPos.z);
 }
 
 // ==========================================================================
 // Bot AI
 // ==========================================================================
+const nadeNext = [0, 0];
 class Bot {
     constructor(c) {
         this.c = c;
@@ -2863,6 +3252,36 @@ class Bot {
         this.lastKnown = new V3(); this.lastKnownT = -99; this.alertBy = null; this.alertT = -99;
         this.huntJitter = new V3(); this.jitterT = 0;
         this.stuckT = 0; this.checkPos = this.c.pos.clone(); this.unstickT = 0; this.headAim = false;
+        this.run = null; this.coverEnd = 0; this.coverNext = 0; this.blindT = 0; this.suppressT = 0;
+    }
+    blind(t) { this.blindT = Math.max(this.blindT, t); this.target = null; this.visible = false; this.run = null; this.path = []; }
+    // Break line of sight when hurt or empty: nearest spot the enemy can't see
+    takeCover(from) {
+        const c = this.c;
+        this.coverNext = gameTime + 7;
+        if (onBridge(c.pos) || c.pos.y > 1) return;
+        const eye = from.eye(new V3()), p = new V3();
+        let best = null, bs = Infinity;
+        for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2 + c.seed, q = 3 + (i % 3) * 3;
+            p.set(c.pos.x + Math.cos(a) * q, c.pos.y, c.pos.z + Math.sin(a) * q);
+            if (navGrid[cellOf(p.x, p.z)] || Math.abs(p.x) > BASE_LINE || hasLOS(eye, p, 0.95)) continue;
+            const sc = q - flatDist(p, from.pos) * 0.35;
+            if (sc < bs) { bs = sc; best = p.clone(); }
+        }
+        if (!best) return;
+        const path = planRoute(c.pos, best);
+        let len = 0, last = c.pos;
+        for (const w of path) { len += flatDist(last, w); last = w; }
+        if (len > 16) return;
+        this.path = path; this.goal = best; this.run = 'cover'; this.coverEnd = gameTime + 6; this.task = null;
+        say(c, 'hurt');
+        if (c.hp < 70 && Math.random() < 0.5) this.lob('smoke', c.pos.clone().lerp(from.pos, 0.25));
+    }
+    lob(kind, at) {
+        const c = this.c, d = Math.max(flatDist(at, c.pos), 1), T = clamp(d / 11, 0.35, 1.4);
+        const v = new V3((at.x - c.pos.x) / T, (at.y + 0.2 - c.pos.y - 1.5) / T + NADE_G * T / 2, (at.z - c.pos.z) / T);
+        return throwNade(c, kind, v);
     }
     get P() { return DIFF[settings.difficulty]; }
     onHurt(attacker) {
@@ -2872,6 +3291,8 @@ class Bot {
     decide() {
         const c = this.c, P = this.P;
         const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+        if (this.run === 'cover' && (gameTime > this.coverEnd || (c.reloadT <= 0 && c.hp > RULES.maxHp * 0.6))) { this.run = null; this.path = []; }
+        if (this.run === 'bag' && bag.carrier !== c) { this.run = null; this.path = []; }
         const eye = c.eye(new V3()), eyeStand = new V3(c.pos.x, c.pos.y + EYE, c.pos.z);
         let best = null, bestScore = Infinity;
         for (const o of chars) {
@@ -2881,7 +3302,7 @@ class Bot {
             // Leave players in their own base alone unless they're shooting out of it
             if (inBase(o.pos, o.team) && !(gameTime - o.lastShotAt < 1.5 && d < 35)) continue;
             const dot = ((o.pos.x - c.pos.x) * fx + (o.pos.z - c.pos.z) * fz) / Math.max(d, 0.01);
-            const noticed = dot > 0.3 || d < 9 || (o === this.alertBy && gameTime - this.alertT < 3) || (gameTime - o.lastShotAt < 0.6 && d < 40);
+            const noticed = dot > 0.3 || d < (o.crouch ? 3.5 : o.speedXZ > 6 ? 13 : 8) || (o === this.alertBy && gameTime - this.alertT < 3) || (gameTime - o.lastShotAt < 0.6 && d < 40);
             if (!noticed || !hasLOS(o === this.target ? eyeStand : eye, o.pos, lerp(1.3, 1.05, o.crouchT))) continue;
             const sc = d * (o === this.target ? 0.7 : 1);
             if (sc < bestScore) { bestScore = sc; best = o; }
@@ -2890,17 +3311,29 @@ class Bot {
             this.target = best;
             this.reactT = P.react * rand(0.8, 1.3);
             this.headAim = Math.random() < P.head;
+            if (best && gameTime - this.lastKnownT > 4) say(c, 'contact');
         }
         this.visible = !!best;
         if (best) {
             this.crouchOk = hasLOS(new V3(c.pos.x, c.pos.y + EYE_CROUCH, c.pos.z), best.pos, lerp(1.3, 1.05, best.crouchT));
             this.lastKnown.copy(best.pos); this.lastKnownT = gameTime;
             if (player && c.team === player.team) best.spottedAt = gameTime;
+            if (this.run === 'cover') return;
+            if (bag.carrier === c) { this.headHome(); return; }
+            if (gameTime > this.coverNext && (c.hp < RULES.maxHp * 0.38 || (c.weapons[c.weapon].mag === 0 && c.pos.distanceTo(best.pos) > 5))) { this.takeCover(best); if (this.run) return; }
             this.path.length = 0; this.goal = null;
             // Finish a nearly done arrest rather than turning to fight
             if (this.task && c.interact && c.interactT > 0.8) return;
             this.task = null;
             return;
+        }
+        if (this.run === 'cover') return;
+        if (bag.carrier === c) { this.headHome(); return; }
+        // Lost sight of them: flush the spot with a banger before pushing
+        const lost = gameTime - this.lastKnownT, ld = flatDist(this.lastKnown, c.pos);
+        if (c.nades.bang > 0 && lost > 0.5 && lost < 4 && ld > 7 && ld < 20 && gameTime > nadeNext[c.team] && Math.random() < P.nade) {
+            nadeNext[c.team] = gameTime + 9;
+            if (this.lob('bang', this.lastKnown)) say(c, 'bang');
         }
         // No visible enemy: arrest the downed, revive teammates, or go hunting
         let enemyDown = null, ed = 40, friendDown = null, fd = 40;
@@ -2915,7 +3348,10 @@ class Bot {
         else if (friendDown) { this.task = { type: 'revive', who: friendDown }; goal = friendDown.pos; }
         else {
             this.task = null;
-            if (gameTime - this.lastKnownT < 6) goal = this.lastKnown;
+            const chase = bag.state === 'carried' && bag.carrier.team !== c.team && !inBase(bag.pos, bag.carrier.team);
+            const near = bag.state === 'ground' && chars.filter((o) => o.team === c.team && o.ai && o.state === 'active').sort((a, b) => flatDist(a.pos, bag.pos) - flatDist(b.pos, bag.pos)).indexOf(c) < 2;
+            if (near || chase) goal = bag.pos;
+            else if (gameTime - this.lastKnownT < 6) goal = this.lastKnown;
             else {
                 let nearest = null, nd = Infinity;
                 for (const o of chars) {
@@ -2945,11 +3381,25 @@ class Bot {
             this.pathT = 2.5;
         }
     }
+    headHome() {
+        const c = this.c;
+        this.run = 'bag'; this.task = null;
+        this.pathT -= 0.2;
+        if (this.path.length && this.pathT > 0) return;
+        this.goal = new V3(c.team === POLICE ? -BASE_LINE - 3 : BASE_LINE + 3, 0, clamp(c.pos.z, -4, 4));
+        this.path = planRoute(c.pos, this.goal); this.pathT = 3;
+    }
     update(dt) {
         const c = this.c, P = this.P;
         const out = { mx: 0, mz: 0, speed: 0, jump: false, holdE: false, crouch: false };
         if (c.state !== 'active') return out;
-        this.thinkT -= dt; this.reactT -= dt;
+        this.thinkT -= dt; this.reactT -= dt; this.suppressT -= dt;
+        if (this.blindT > 0) { // stumbling about, can't see to shoot
+            this.blindT -= dt;
+            const a = gameTime * 1.7 + c.seed * 2;
+            out.mx = Math.cos(a); out.mz = Math.sin(a); out.speed = 1.6; out.crouch = this.blindT < 1.2;
+            return out;
+        }
         if (this.thinkT <= 0) { this.thinkT = 0.2; this.decide(); }
         const eye = c.eye(new V3());
         let t = this.target;
@@ -2985,6 +3435,18 @@ class Bot {
                 faceYaw = Math.atan2(-dx, -dz);
             }
         }
+        if (this.run) { // taking cover or carrying the bag: keep moving, shoot on the way
+            let wp = this.path[0];
+            while (wp && flatDist(wp, c.pos) < 0.8) { this.path.shift(); wp = this.path[0]; }
+            if (wp) {
+                const dx = wp.x - c.pos.x, dz = wp.z - c.pos.z, d = Math.hypot(dx, dz);
+                out.mx = dx / d; out.mz = dz / d; out.speed = t ? 5.2 : 6; out.crouch = false;
+                if (!t) { faceYaw = Math.atan2(-dx, -dz); facePitch = 0; }
+            } else if (this.run === 'cover') {
+                out.mx = out.mz = 0; out.crouch = !t;
+                if (!t) faceYaw = Math.atan2(-(this.lastKnown.x - c.pos.x), -(this.lastKnown.z - c.pos.z));
+            }
+        }
         if (this.unstickT > 0) { this.unstickT -= dt; out.mx = this.unstick.x; out.mz = this.unstick.z; out.speed = 4.5; }
         if (faceYaw !== null) {
             const rate = P.turn * dt * (t ? 1 : 0.8);
@@ -3006,6 +3468,9 @@ class Bot {
         // Weapon handling
         const st = c.weapons[c.weapon];
         if (st.mag <= 0) startReload(c);
+        else if (t && WEAPONS[c.weapon].shells && c.reloadT > 0 && st.mag >= 2 && this.run !== 'cover') c.reloadT = 0;
+        if (t && c.meleeT <= 0 && c.pos.distanceTo(t.pos) < 1.9 && this.reactT <= 0) meleeAttack(c);
+        if (st.mag <= 0) { /* reloading */ }
         else if (!t && st.mag < WEAPONS[c.weapon].mag * 0.5 && !out.holdE) startReload(c);
         if (t && !out.holdE && this.visible && this.reactT <= 0 && canFire(c)) {
             const err = Math.abs(wrapAngle(faceYaw - c.yaw)) + Math.abs(facePitch - c.pitch);
@@ -3014,7 +3479,7 @@ class Bot {
                 if (this.burstPause <= 0) { this.burstLeft = randInt(...P.burst) * (c.weapon === 'rifle' ? 1 : 0.5) + 1; this.burstPause = rand(...P.pause); }
             } else if (err < 0.12) {
                 const dir = new V3(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
-                perturb(dir, P.err * (0.6 + Math.min(1, t.speedXZ / 6) * 0.6));
+                perturb(dir, P.err * (this.suppressT > 0 ? 1.7 : 1) * (0.6 + Math.min(1, t.speedXZ / 6) * 0.6));
                 fireWeapon(c, eye, dir, muzzleWorld(c, new V3()));
                 this.burstLeft--;
             }
@@ -3045,6 +3510,9 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Digit2' && player) switchWeapon(player, 'shotgun');
     if (e.code === 'Digit3' && player) switchWeapon(player, 'pistol');
     if (e.code === 'KeyQ' && player) cycleWeapon();
+    if (e.code === 'KeyG') playerThrow('bang');
+    if (e.code === 'KeyH') playerThrow('smoke');
+    if (e.code === 'KeyF' && player && gameState === 'playing') meleeAttack(player);
     if (e.code === 'KeyV') toggleView();
     if (e.code === 'KeyP' || (e.code === 'Escape' && !pointerLocked)) pauseGame();
 });
@@ -3143,6 +3611,9 @@ function setupTouch() {
     tap('tCrouch', () => { crouchToggle = !crouchToggle; });
     tap('tReload', () => player && startReload(player));
     tap('tSwap', () => player && cycleWeapon());
+    tap('tBang', () => playerThrow('bang'));
+    tap('tSmoke', () => playerThrow('smoke'));
+    tap('tMelee', () => player && gameState === 'playing' && meleeAttack(player));
     tap('tView', toggleView);
     tap('tPause', pauseGame);
     const use = $('tUse');
@@ -3240,8 +3711,7 @@ function updateViewmodel(dt, c) {
     );
     let rx = vmState.kick * 0.12, rz = 0;
     if (c.reloadT > 0) {
-        const W = WEAPONS[c.weapon];
-        const p = 1 - c.reloadT / W.reload;
+        const p = 1 - c.reloadT / c.reloadDur;
         const s = Math.sin(p * Math.PI);
         rx -= s * 0.5; rz = s * 0.35;
         vmRoot.position.y -= s * 0.08;
@@ -3249,6 +3719,11 @@ function updateViewmodel(dt, c) {
     if (c.switchT > 0) vmRoot.position.y -= c.switchT * 0.5;
     if (c.sprinting) { rx -= 0.25; rz += 0.3; vmRoot.position.x -= 0.03; }
     if (c.interact) vmRoot.position.y -= 0.25;
+    if (c.throwT > 0) vmRoot.position.y -= Math.sin((c.throwT / 0.5) * Math.PI) * 0.22;
+    const swing = clamp((c.meleeT - MELEE.interval + 0.35) / 0.35, 0, 1), jab = Math.sin(swing * Math.PI);
+    vmRoot.position.z -= jab * 0.22; vmRoot.position.x -= jab * 0.1; rz += jab * 0.7;
+    vmRoot.position.y -= camState.dip * 0.5;
+    if (c.slideT > 0) rz += 0.25;
     vmRoot.rotation.set(rx, 0, rz);
     vmState.flashT -= dt;
     vmFlash.visible = vmState.flashT > 0;
@@ -3264,12 +3739,18 @@ function vmMuzzleWorld(c, out) {
 // ==========================================================================
 // Player update & camera
 // ==========================================================================
-const camState = { fov: 75, bob: 0, kickPitch: 0, dist: 3 };
+const camState = { fov: 75, bob: 0, kickPitch: 0, dist: 3, dip: 0, dipV: 0, roll: 0, shake: 0, blind: 0 };
+const recoil = { debt: 0, shots: 0, since: 9 };
 const spectate = { from: new V3(), at: new V3() };
 function updatePlayer(dt) {
     const c = player;
-    const sens = 0.0022 * settings.sens * (c.ads ? 0.6 : 1);
+    const sens = 0.0022 * settings.sens * (c.ads ? 0.6 : 1) * (IS_TOUCH && hud.onEnemy ? 0.55 : 1); // on touch, the aim slows down over an enemy
     look.lastDx = look.dx; look.lastDy = look.dy;
+    // Recoil climbs in a pattern you can learn to pull down against, and settles once you let go
+    recoil.since += dt;
+    if (look.dy > 0) recoil.debt = Math.max(0, recoil.debt - look.dy * sens);
+    if (recoil.since > 0.13 && recoil.debt > 0) { const b = Math.min(recoil.debt, dt * (0.12 + recoil.debt * 7)); recoil.debt -= b; look.pitch -= b; }
+    if (recoil.since > 0.35) recoil.shots = 0;
     look.yaw -= look.dx * sens; look.pitch = clamp(look.pitch - look.dy * sens, -1.45, 1.45);
     look.dx = look.dy = 0;
     c.yaw = look.yaw; c.pitch = look.pitch;
@@ -3284,23 +3765,42 @@ function updatePlayer(dt) {
     const wx = -sin * f + cos * r, wz = -cos * f - sin * r;
     c.ads = input.ads && c.state === 'active' && c.reloadT <= 0;
     const sprintKey = keys.has('ShiftLeft') || keys.has('ShiftRight') || input.sprint;
-    if ((sprintKey && f > 0.5) || (input.jump && !frozen)) crouchToggle = false; // sprinting or jumping stands you up
+    // Crouch while sprinting: slide
+    c.slideCool -= dt;
+    if (crouchToggle && !c.crouch && c.sprinting && c.grounded && c.slideCool <= 0 && c.state === 'active') {
+        c.slideT = 0.75; c.slideCool = 1.3; c.slideDir.set(-sin, 0, -cos); c.stamina = Math.max(0, c.stamina - 0.15);
+        SFX.slide();
+    }
+    if (c.slideT > 0) { c.slideT -= dt; if (!c.grounded && c.slideT < 0.5 || input.jump) c.slideT = 0; }
+    if ((sprintKey && f > 0.5 && c.slideT <= 0) || (input.jump && !frozen)) crouchToggle = false; // sprinting or jumping stands you up
     if (c.state === 'active' && crouchToggle !== c.crouch) setCrouch(c, crouchToggle);
-    c.sprinting = c.state === 'active' && sprintKey && f > 0.5 && !c.ads && !input.fire && !c.interact && !c.crouch;
+    c.sprinting = c.state === 'active' && sprintKey && f > 0.5 && !c.ads && !input.fire && !c.interact && !c.crouch && !c.winded && c.throwT <= 0;
+    if (c.sprinting && c.speedXZ > 3) {
+        c.staminaWait = STAMINA.wait;
+        if (c.adrenaline <= 0) c.stamina = Math.max(0, c.stamina - dt / STAMINA.run * (bag.carrier === c ? 1.4 : 1));
+        if (c.stamina <= 0) c.winded = true;
+    } else if ((c.staminaWait -= dt) <= 0) c.stamina = Math.min(1, c.stamina + dt / STAMINA.rest);
+    if (c.winded && c.stamina > 0.3) c.winded = false;
     let speed = c.state === 'downed' ? 0.9 : c.crouch ? 2.6 : c.ads ? 3.2 : c.sprinting ? 7.4 : 5.2;
-    if (c.stun > 0) speed *= 0.5;
+    speed *= slowed(c);
     if (c.interact) speed = 0;
     if (!c.grounded && f > 0.3 && !frozen) tryMantle(c);
-    moveChar(c, wx, wz, speed, input.jump && c.state === 'active' && !frozen, dt);
+    const jump = input.jump && c.state === 'active' && !frozen;
+    if (jump && c.grounded) c.stamina = Math.max(0, c.stamina - 0.06);
+    if (c.slideT > 0) moveChar(c, c.slideDir.x, c.slideDir.z, lerp(3.2, 9.6, c.slideT / 0.75), jump, dt);
+    else moveChar(c, wx, wz, speed, jump, dt);
+    if (c.landed) { camState.dipV -= Math.min(c.landed, 14) * 0.16; SFX.thud(null); c.landed = 0; }
+    camState.strafe = c.grounded ? r * Math.min(1, c.speedXZ / 5) : 0;
     input.jump = false;
     $('tCrouch')?.classList.toggle('on', c.crouch);
 }
 function playerWeapon(dt) {
     const c = player;
     if (c.state !== 'active' || gameState !== 'playing') { input.firePressed = false; return; }
-    updateInteract(c, keys.has('KeyE') || keys.has('KeyF') || input.interact, dt);
+    updateInteract(c, keys.has('KeyE') || input.interact, dt);
     const W = WEAPONS[c.weapon], st = c.weapons[c.weapon];
     const wantFire = W.auto ? input.fire : input.firePressed;
+    if (input.firePressed && W.shells && c.reloadT > 0 && st.mag > 0) c.reloadT = 0;
     if (wantFire && canFire(c) && !c.sprinting) {
         if (st.mag <= 0) { startReload(c); SFX.click(); }
         else {
@@ -3317,8 +3817,11 @@ function playerWeapon(dt) {
             }
             fireWeapon(c, camera.position, dir, muzzle, startT);
             const kick = W.kick * (c.ads ? 0.6 : 1);
-            look.pitch = clamp(look.pitch + kick * rand(0.7, 1), -1.45, 1.45);
-            look.yaw += kick * rand(-0.35, 0.35);
+            const n = recoil.shots++, up = kick * (n < 1 ? 1.1 : n < 9 ? 1 : 0.55) * (c.crouch ? 0.8 : 1) * rand(0.9, 1.1);
+            const before = look.pitch;
+            look.pitch = clamp(look.pitch + up, -1.45, 1.45);
+            recoil.debt += look.pitch - before; recoil.since = 0;
+            look.yaw += kick * (Math.sin(n * 0.55) * (n < 3 ? 0.15 : 0.55) + rand(-0.12, 0.12));
             camState.kickPitch += kick * 0.8;
             vmState.kick = 1;
         }
@@ -3336,16 +3839,21 @@ function updateCamera(dt) {
         camera.lookAt(spectate.at);
         return;
     }
-    camera.rotation.set(look.pitch + camState.kickPitch, look.yaw, 0, 'YXZ');
     const view = activeView();
+    camState.dipV += (-camState.dip * 160 - camState.dipV * 16) * dt; camState.dip = clamp(camState.dip + camState.dipV * dt, -0.22, 0.1);
+    camState.shake = Math.max(0, camState.shake - dt * 2.6); camState.blind = Math.max(0, camState.blind - dt * 0.6);
+    const wantRoll = view === 'fps' ? -(camState.strafe || 0) * 0.014 + (c.slideT > 0 ? 0.05 : 0) : 0;
+    camState.roll = lerp(camState.roll, wantRoll, 1 - Math.exp(-9 * dt));
+    const sh = camState.shake * camState.shake * 0.012;
+    camera.rotation.set(look.pitch + camState.kickPitch + Math.sin(gameTime * 71) * sh, look.yaw + Math.sin(gameTime * 57) * sh, camState.roll, 'YXZ');
     const W = WEAPONS[c.weapon];
-    const wantFov = c.ads ? (view === 'fps' ? W.fov : 60) : c.sprinting ? 80 : 75;
+    const wantFov = c.ads ? (view === 'fps' ? W.fov : 60) : c.slideT > 0 ? 84 : c.sprinting ? 80 : 75;
     camState.fov = lerp(camState.fov, wantFov, 1 - Math.exp(-12 * dt));
     if (Math.abs(camera.fov - camState.fov) > 0.01) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
     if (view === 'fps') {
         const moving = c.grounded ? Math.min(c.speedXZ / 5, 1.5) : 0;
         camState.bob += dt * (6 + c.speedXZ * 1.4) * (moving > 0.05 ? 1 : 0);
-        camera.position.set(c.pos.x, c.pos.y + lerp(EYE, EYE_CROUCH, c.crouchT) + Math.abs(Math.sin(camState.bob)) * 0.035 * moving * (c.ads ? 0.3 : 1), c.pos.z);
+        camera.position.set(c.pos.x, c.pos.y + lerp(EYE, EYE_CROUCH, c.crouchT) + Math.abs(Math.sin(camState.bob)) * 0.035 * moving * (c.ads ? 0.3 : 1) + camState.dip, c.pos.z);
     } else {
         const down = c.state === 'downed';
         const pivot = new V3(c.pos.x, c.pos.y + (down ? 1.1 : lerp(1.55, 1.2, c.crouchT)), c.pos.z);
@@ -3408,6 +3916,10 @@ function animateChar(c, dt) {
     a.turn = lerp(a.turn || 0, clamp(ang, -1, 1) * (1 - d), 1 - Math.exp(-dt * 10));
     const run = clamp((speed - 2.2) / 2.6, 0, 1), go = a.move * (1 - d) * (1 - air), still = 1 - a.move;
     a.phase += dt * speed / lerp(1.45, 2.35, run) * Math.PI * 2 * (back ? -1 : 1);
+    a.slide = clamp((a.slide || 0) + (c.slideT > 0 ? dt : -dt) * 6, 0, 1);
+    const foot = Math.floor(a.phase / Math.PI);
+    if (foot !== a.foot) { a.foot = foot; if (speed > 1.5 && c.grounded && c.state === 'active' && !(c.slideT > 0)) SFX.step(c); }
+    const sl = a.slide * (1 - d);
     let reach = 0;
     m.legs.forEach(({ leg, knee, ankle }, i) => {
         const ph = a.phase / (Math.PI * 2) + i * 0.5, sw = Math.sin(a.phase + i * Math.PI), lift = Math.max(0, -Math.cos(a.phase + i * Math.PI));
@@ -3421,6 +3933,7 @@ function animateChar(c, dt) {
         reach = Math.max(reach, 0.45 * Math.cos(tx) + 0.43 * Math.cos(tx + kx) + 0.06 * Math.cos(pitch) + Math.max(0.14 * Math.sin(pitch), -0.07 * Math.sin(pitch)));
         tx = lerp(tx, i ? -0.3 : -0.65, air); kx = lerp(kx, i ? 0.7 : 1.2, air); ax = lerp(ax, -0.3, air);
         tx = lerp(tx, -0.95 + (sw * 0.32 * go) + (i ? 0.12 : -0.12) * still, cr); kx = lerp(kx, 1.78 + lift * 0.35 * go, cr); ax = lerp(ax, -0.83 - sw * 0.2 * go, cr);
+        tx = lerp(tx, i ? -0.55 : -1.35, sl); kx = lerp(kx, i ? 2.0 : 0.2, sl); ax = lerp(ax, i ? 0.4 : 0.1, sl);
         tx = lerp(tx, 0, d); kx = lerp(kx, 1.55, d); ax = lerp(ax, 0.45, d);
         leg.rotation.set(tx, ((i ? -0.30 : 0.22) * still + (i ? -0.08 : 0.08) * go) * (1 - d), (i ? 0.07 * still + 0.02 : -0.07 * still - 0.02) * (1 - d));
         knee.rotation.x = kx;
@@ -3428,22 +3941,25 @@ function animateChar(c, dt) {
     });
     // Hips ride at whatever height plants the lower foot, plus a small flight phase when running
     const bounce = Math.max(0, Math.sin(a.phase * 2 - 0.9)) * 0.045 * run * go;
-    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), CROUCH_HIP_Y, cr), DOWN_HIP_Y, d);
+    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), lerp(CROUCH_HIP_Y, 0.36, sl), cr), DOWN_HIP_Y, d);
     const stride = Math.sin(a.phase) * lerp(0.07, 0.13, run) * go;
     m.hips.rotation.set(0, a.turn + stride + (m.blade || 0) * 0.45 * still * (1 - d), Math.cos(a.phase) * 0.035 * go);
     const pitch = c.pitch * (1 - d);
     const breathe = Math.sin(gameTime * 2.1 + c.seed) * 0.012;
-    const lean = a.sprint * 0.16 + run * go * (back ? -0.03 : 0.07) + cr * 0.22 + air * 0.1 - a.flinch * 0.2;
+    const lean = a.sprint * 0.16 + run * go * (back ? -0.03 : 0.07) + cr * 0.22 + air * 0.1 - a.flinch * 0.2 - sl * 0.6 + (c.limp > 0 ? 0.06 : 0);
     // The spine takes only a little of the aim pitch (less when crouched) so the head stays inside the hitbox
     const spinePitch = clamp(-pitch * 0.4, -0.3, 0.3) * (1 - 0.7 * cr);
     const blade = (m.blade || 0) * (1 - d);
     m.spine.rotation.set(spinePitch + lean + breathe, blade - m.hips.rotation.y - stride * 0.6, -m.hips.rotation.z - vs * 0.012 * go);
     m.head.rotation.set(-pitch * 0.3 - lean * 0.7, -blade + stride * 0.6, 0);
     // Arms carry the rest of the aim pitch; sprinting carries the gun low, reloading dips it
-    let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + a.sprint * 0.55 + Math.sin(a.phase * 2) * 0.022 * go;
+    let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + sl * 0.6 + a.sprint * 0.55 + Math.sin(a.phase * 2) * 0.022 * go;
     armX -= 0.10 * Math.exp(-Math.max(0, gameTime - c.lastShotAt) * 16); // recoil
     let armZ = 0;
-    if (c.reloadT > 0) { const k = Math.sin((1 - c.reloadT / WEAPONS[c.weapon].reload) * Math.PI); armX += k * 0.45; armZ = k * 0.25; }
+    if (c.throwT > 0) armX -= Math.sin((c.throwT / 0.5) * Math.PI) * 0.8;
+    const jab = Math.sin(clamp((c.meleeT - MELEE.interval + 0.35) / 0.35, 0, 1) * Math.PI);
+    armX -= jab * 0.35; armZ += jab * 0.5;
+    if (c.reloadT > 0) { const k = Math.sin((1 - c.reloadT / c.reloadDur) * Math.PI); armX += k * 0.45; armZ = k * 0.25; }
     m.arms.rotation.set(armX, 0, armZ);
     if (blade) m.arms.quaternion.premultiply(_bq.setFromAxisAngle(_up, -blade)).multiply(_bq.setFromAxisAngle(_up, blade)); // pitch about the aim, not the torso
     const pose = m.aimPose[c.weapon];
@@ -3503,7 +4019,7 @@ function drawMinimapBg() {
     g.fillRect((-4 - NAV.x0) * sx, (-BRIDGE.END - NAV.z0) * sz, 8 * sx, BRIDGE.END * 2 * sz);
 }
 const hud = {
-    feedEl: $('feed'), hmT: 0, vigT: 0, dirT: 0, bigT: 0,
+    feedEl: $('feed'), revealT: 0, onEnemy: false, hmT: 0, vigT: 0, dirT: 0, bigT: 0,
     feed(a, icon, b) {
         const div = document.createElement('div');
         div.innerHTML = `<span class="${TEAMS[a.team].cls}">${escapeHtml(a.name)}</span> ${icon} <span class="${TEAMS[b.team].cls}">${escapeHtml(b.name)}</span>`;
@@ -3551,6 +4067,18 @@ const hud = {
         $('hpfill').style.background = pct > 50 ? 'linear-gradient(90deg,#16a34a,#4ade80)' : pct > 25 ? 'linear-gradient(90deg,#ca8a04,#facc15)' : 'linear-gradient(90deg,#b91c1c,#f87171)';
         const stance = c.crouch && c.state === 'active' ? ' · CROUCHED' : '';
         $('hptext').textContent = (c.shield > 0 ? 'SPAWN SHIELD' : baseSafe(c) ? `${hp} HP · SAFE IN BASE` : `${hp} / ${RULES.maxHp} HP`) + stance;
+        $('stamfill').style.width = c.stamina * 100 + '%';
+        $('stamfill').style.background = c.adrenaline > 0 ? '#4ade80' : c.winded ? '#ef4444' : '#fde68a';
+        $('nBang').textContent = `G 💥 ${c.nades.bang}`; $('nBang').className = c.nades.bang ? '' : 'none';
+        $('nSmoke').textContent = `H 💨 ${c.nades.smoke}`; $('nSmoke').className = c.nades.smoke ? '' : 'none';
+        if (IS_TOUCH) { $('tBang').style.opacity = c.nades.bang ? 1 : 0.35; $('tSmoke').style.opacity = c.nades.smoke ? 1 : 0.35; }
+        $('blind').style.opacity = clamp(camState.blind, 0, 1);
+        let haze = 0;
+        for (const k of cloudPool) if (k.on) haze = Math.max(haze, k.mat.opacity * clamp((SMOKE_R - camera.position.distanceTo(k.pos)) / 1.5, 0, 0.75));
+        $('haze').style.opacity = haze;
+        const ob = $('objective'), bc = bag.carrier;
+        ob.classList.toggle('hidden', bag.state === 'none' || (IS_TOUCH && this.bigT > 0));
+        if (bag.state !== 'none') ob.textContent = !bc ? `₦ Money bag is loose · ${Math.round(flatDist(c.pos, bag.pos))} m` : bc === c ? `₦ Run the money to your base · ${Math.max(0, Math.round(BASE_LINE - Math.abs(c.pos.x) * (inBase(c.pos, c.team) || (c.team === POLICE ? c.pos.x < 0 : c.pos.x > 0) ? 1 : -1)))} m` : bc.team === c.team ? `₦ Protect ${bc.name}` : `₦ Stop ${bc.name}!`;
         const W = WEAPONS[c.weapon];
         $('mag').textContent = c.weapons[c.weapon].mag;
         $('magmax').textContent = W.mag;
@@ -3568,10 +4096,10 @@ const hud = {
             const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
             const hit = world.castRay(new RAPIER.Ray({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, { x: dir.x, y: dir.y, z: dir.z }), 90, true, undefined, RAY_SHOT, c.collider);
             const o = hit && colliderToChar.get(hit.collider.handle);
-            onEnemy = !!(o && o.team !== c.team && o.state === 'active');
+            onEnemy = !!(o && o.team !== c.team && o.state === 'active' && !smokeBetween(camera.position.x, camera.position.y, camera.position.z, o.pos.x, o.pos.y + 1.2, o.pos.z));
             if (onEnemy) o.spottedAt = gameTime;
         }
-        ch.classList.toggle('enemy', onEnemy);
+        ch.classList.toggle('enemy', onEnemy); this.onEnemy = onEnemy;
         this.hmT -= dt; if (this.hmT <= 0) $('hitmarker').classList.remove('show');
         this.vigT = Math.max(0, this.vigT - dt);
         const low = c.state === 'active' ? clamp((80 - c.hp) / 80, 0, 1) * 0.5 : 0;
@@ -3616,11 +4144,12 @@ const hud = {
         for (const c of chars) {
             if (c === player || c.state === 'arrested') continue;
             const ally = c.team === player.team;
-            const seen = gameTime - c.spottedAt < 1.2 || gameTime - c.lastShotAt < 0.8;
+            const seen = gameTime - c.spottedAt < 1.2 || gameTime - c.lastShotAt < 0.8 || gameTime < this.revealT;
             if (!ally && !seen) continue;
             mmg.fillStyle = c.state === 'downed' ? '#fde68a' : TEAMS[c.team].dot;
             mmg.beginPath(); mmg.arc(px(c.pos.x), pz(c.pos.z), c.state === 'downed' ? 2.5 : 3, 0, Math.PI * 2); mmg.fill();
         }
+        if (bag.state !== 'none') { mmg.fillStyle = '#fde047'; mmg.strokeStyle = '#000'; mmg.fillRect(px(bag.pos.x) - 3, pz(bag.pos.z) - 3, 6, 6); mmg.strokeRect(px(bag.pos.x) - 3, pz(bag.pos.z) - 3, 6, 6); }
         const x = px(player.pos.x), z = pz(player.pos.z);
         mmg.save(); mmg.translate(x, z); mmg.rotate(-player.yaw);
         mmg.fillStyle = '#fff'; mmg.beginPath(); mmg.moveTo(0, -6); mmg.lineTo(4, 4); mmg.lineTo(-4, 4); mmg.closePath(); mmg.fill();
@@ -3629,10 +4158,10 @@ const hud = {
 };
 function scoreTables() {
     const block = (team) => {
-        const rows = chars.filter((c) => c.team === team).sort((a, b) => b.stats.arrests - a.stats.arrests || b.stats.downs - a.stats.downs);
+        const rows = chars.filter((c) => c.team === team).sort((a, b) => b.stats.points - a.stats.points);
         return `<div class="sbteam"><h3 class="${TEAMS[team].cls}"><span>${TEAMS[team].name}</span><span>${score[team]}</span></h3>
-            <table class="sb"><tr><th>NAME</th><th>ARRESTS</th><th>DOWNS</th><th>REVIVES</th><th>CAUGHT</th></tr>
-            ${rows.map((c) => `<tr class="${c.isPlayer ? 'me' : ''}"><td class="${c.state !== 'active' ? 'down' : ''}">${escapeHtml(c.name)}${c.state === 'downed' ? ' ⬇' : c.state === 'arrested' ? ' ⛓' : ''}</td><td>${c.stats.arrests}</td><td>${c.stats.downs}</td><td>${c.stats.revives}</td><td>${c.stats.arrested}</td></tr>`).join('')}
+            <table class="sb"><tr><th>NAME</th><th>POINTS</th><th>ARRESTS</th><th>DOWNS</th><th>REVIVES</th><th>CAUGHT</th></tr>
+            ${rows.map((c) => `<tr class="${c.isPlayer ? 'me' : ''}"><td class="${c.state !== 'active' ? 'down' : ''}">${escapeHtml(c.name)}${c.state === 'downed' ? ' ⬇' : c.state === 'arrested' ? ' ⛓' : ''}</td><td>${c.stats.points}</td><td>${c.stats.arrests}</td><td>${c.stats.downs}</td><td>${c.stats.revives}</td><td>${c.stats.arrested}</td></tr>`).join('')}
             </table></div>`;
     };
     return block(POLICE) + block(THIEF);
@@ -3647,7 +4176,9 @@ function startMatch() {
     clearMatch();
     score[0] = score[1] = 0;
     matchClock = RULES.timeLimit; gameTime = 0; countdown = 3;
-    hud.feedEl.innerHTML = '';
+    hud.feedEl.innerHTML = ''; $('radio').innerHTML = ''; $('points').innerHTML = '';
+    hud.revealT = 0; radioT = 0; nadeNext[0] = nadeNext[1] = 15; resetBag(BAG.first);
+    Object.assign(camState, { dip: 0, dipV: 0, roll: 0, shake: 0, blind: 0 }); Object.assign(recoil, { debt: 0, shots: 0, since: 9 });
     const myTeam = settings.team;
     let seed = 1;
     player = new Character(myTeam, settings.name || 'Player', true, seed++);
@@ -3670,7 +4201,7 @@ function startMatch() {
     buildViewmodel(player.model.colors);
     $('myName').textContent = player.name.toUpperCase();
     $('myName').className = 'name ' + TEAMS[myTeam].cls;
-    $('goal').textContent = `FIRST TO ${RULES.scoreLimit} ARRESTS`;
+    $('goal').textContent = `FIRST TO ${RULES.scoreLimit}`;
     for (const id of ['menu', 'pause', 'end']) $(id).classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('touch').classList.toggle('hidden', !IS_TOUCH);
@@ -3699,6 +4230,10 @@ function clearMatch() {
     chars.length = 0;
     for (const f of fx) { f.obj.visible = false; if (f.dispose) scene.remove(f.obj); }
     fx.length = 0;
+    for (const n of nades) scene.remove(n.mesh);
+    nades.length = 0;
+    for (const c of cloudPool) { c.on = false; c.g.visible = false; }
+    resetBag(BAG.first);
 }
 function toMenu() {
     clearMatch();
@@ -3720,7 +4255,8 @@ function endMatch() {
     $('endSub').textContent = win === -1 ? 'Nobody won. Oshodi is still Oshodi.'
         : win === POLICE ? (mine ? 'Oshodi is safe... for now. Well done, officer.' : 'Your crew got rounded up. Try again.')
         : (mine ? 'Una don japa with the money! The streets are yours.' : 'The area boys ran you out of Oshodi. Try again.');
-    $('endBoard').innerHTML = scoreTables();
+    const mvp = chars.slice().sort((a, b) => b.stats.points - a.stats.points)[0];
+    $('endBoard').innerHTML = `<div class="sub">⭐ Match MVP: <b class="${TEAMS[mvp.team].cls}">${escapeHtml(mvp.name)}</b> · ${mvp.stats.points} points</div>` + scoreTables();
     $('end').classList.remove('hidden');
     $('touch').classList.add('hidden');
     hud.scoreboard(false);
@@ -3754,7 +4290,7 @@ function setupMenu() {
     $('btnQuit').addEventListener('click', toMenu);
     $('btnAgain').addEventListener('click', startMatch);
     $('btnEndMenu').addEventListener('click', toMenu);
-    if (IS_TOUCH) $('controlsNote').innerHTML = 'Left thumb moves (push far up to sprint). Drag the right side to look. <b>FIRE</b> shoots and also aims while you drag. <b>JUMP</b> at a container or danfo to climb on it, <b>CROUCH</b> to steady your aim. <b>HOLD</b> appears next to a downed player.';
+    if (IS_TOUCH) $('controlsNote').innerHTML = 'Left thumb moves (push far up to sprint). Drag the right side to look. <b>FIRE</b> shoots and also aims while you drag. <b>JUMP</b> at a container or danfo to climb on it, <b>CROUCH</b> to steady your aim. <b>CROUCH</b> while sprinting slides. <b>BANG</b> blinds, <b>SMOKE</b> hides, <b>HIT</b> strikes up close. <b>HOLD</b> appears next to a downed player.';
     paint();
 }
 
@@ -3792,15 +4328,17 @@ function update(dt) {
             if (c.state === 'active') {
                 updateInteract(c, o.holdE, dt);
                 if (o.crouch !== c.crouch) setCrouch(c, o.crouch);
-                moveChar(c, o.mx, o.mz, o.speed * (c.stun > 0 ? 0.5 : 1) * (c.interact ? 0 : 1) * (c.crouch ? 0.55 : 1), o.jump, dt);
+                moveChar(c, o.mx, o.mz, o.speed * slowed(c) * (c.interact ? 0 : 1) * (c.crouch ? 0.55 : 1), o.jump, dt);
             } else if (c.state === 'downed') moveChar(c, 0, 0, 0, false, dt);
         }
+        if (gameState === 'playing') { updateNades(dt); updateBag(dt); }
         for (const c of chars) {
             c.stun = Math.max(0, c.stun - dt);
             c.shield = Math.max(0, c.shield - dt);
             c.sinceHurt += dt;
             const home = inBase(c.pos, c.team);
-            if (c.state === 'active' && c.sinceHurt > (home ? 1.5 : RULES.regenDelay) && c.hp < RULES.maxHp) c.hp = Math.min(RULES.maxHp, c.hp + (home ? 60 : RULES.regenRate) * dt);
+            if (c.state === 'active' && c.sinceHurt > (home || c.adrenaline > 0 ? 1.5 : RULES.regenDelay) && c.hp < RULES.maxHp) c.hp = Math.min(RULES.maxHp, c.hp + (home || c.adrenaline > 0 ? 60 : RULES.regenRate) * dt);
+            if (c.hp >= RULES.maxHp && c.hurtBy.size) c.hurtBy.clear();
             if (c.state === 'downed') {
                 c.downTimer -= dt;
                 if (c.downTimer <= 0) {
@@ -3902,7 +4440,7 @@ if (IS_TOUCH) setupTouch();
 $('loading').classList.add('hidden');
 $('menu').classList.remove('hidden');
 gameState = 'menu';
-window.__oshodi = { scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
+window.__oshodi = { bag, nades, cloudPool, throwNade, meleeAttack, playerThrow, camState, recoil, SFX, hasLOS, hud, scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
 step();
 </script>
 </body>
