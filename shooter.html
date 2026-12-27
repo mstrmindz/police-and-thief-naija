@@ -82,7 +82,11 @@
     #stam { height: 4px; margin-top: 3px; background: rgba(0,0,0,.5); border-radius: 2px; overflow: hidden; }
     #stam i { display: block; height: 100%; width: 100%; background: #fde68a; }
     #nades { font-size: 14px; font-weight: 700; margin-top: 3px; text-shadow: 0 1px 3px #000; }
-    #nades span { margin-left: 10px; } #nades .none { opacity: .35; }
+    #nades span { margin-left: 4px; padding: 1px 6px; border-radius: 6px; border: 1px solid transparent; display: inline-block; }
+    #nades .on { border-color: #fde68a; background: var(--panel); } #nades .none { opacity: .35; } #nades .nm { padding: 0; color: #fde68a; }
+    .offer { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.14); } .offer span { flex: 1 1 100%; }
+    .offer .code { background: #fde047; color: #111; border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; font-weight: 800; cursor: pointer; }
+    #choke { position: absolute; inset: 0; opacity: 0; }
     #objective { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); background: var(--panel); border: 1px solid #facc15; color: #fde68a; border-radius: 999px; padding: 2px 14px; font-size: 15px; font-weight: 700; white-space: nowrap; }
     #radio { position: absolute; left: 14px; bottom: 96px; font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000; }
     #radio div { margin-top: 2px; }
@@ -148,7 +152,7 @@
     #tReload { width: 48px; height: 48px; right: 158px; bottom: 44px; }
     #tSwap { width: 44px; height: 44px; right: 218px; bottom: 24px; }
     #tUse { width: 64px; height: 64px; right: 196px; bottom: 104px; background: rgba(250, 204, 21, .55); color: #111; }
-    #tBang { width: 48px; height: 48px; right: 118px; bottom: 198px; font-size: 11px; }
+    #tBang { width: 52px; height: 52px; right: 114px; bottom: 198px; font-size: 15px; }
     #tSmoke { width: 48px; height: 48px; right: 60px; bottom: 198px; font-size: 10px; }
     #tMelee { width: 44px; height: 44px; right: 6px; bottom: 192px; font-size: 11px; }
     body.touch #nades { display: none; }
@@ -211,6 +215,7 @@
     </div>
     <div id="feed"></div>
     <div id="haze"></div>
+    <div id="choke"></div>
     <div id="vignette"></div>
     <div id="blind"></div>
     <div id="objective" class="hidden"></div>
@@ -234,7 +239,7 @@
         <div class="count"><span id="mag">30</span> <small>/ <span id="magmax">30</span></small></div>
         <div class="wname" id="wname">AK RUBBER RIFLE</div>
         <div id="slots"><span data-w="rifle">1 RIFLE</span><span data-w="shotgun">2 BEANBAG</span><span data-w="pistol">3 TASER</span></div>
-        <div id="nades"><span id="nBang"></span><span id="nSmoke"></span></div>
+        <div id="nades"></div>
     </div>
     <div id="scoreboard" class="hidden card"></div>
 </div>
@@ -250,8 +255,8 @@
     <button class="tbtn" id="tCrouch">CROUCH</button>
     <button class="tbtn" id="tReload">R</button>
     <button class="tbtn hidden" id="tUse">HOLD</button>
-    <button class="tbtn" id="tBang">BANG</button>
-    <button class="tbtn" id="tSmoke">SMOKE</button>
+    <button class="tbtn" id="tBang">THROW</button>
+    <button class="tbtn" id="tSmoke">NEXT</button>
     <button class="tbtn" id="tMelee">HIT</button>
     <button class="tbtn" id="tSwap">⇄</button>
     <button class="tbtn" id="tView">VIEW</button>
@@ -281,13 +286,25 @@
         <div class="row"><label>Time</label><div class="seg" id="segTime"><button data-v="day">Afternoon</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div></div>
         <div class="row"><label>Graphics</label><div class="seg" id="segQuality"><button data-v="high">High</button><button data-v="low">Low</button></div></div>
         <div class="row"><label for="sensInput">Look speed</label><input type="range" id="sensInput" min="0.3" max="2.5" step="0.05"></div>
+        <div class="row hidden" id="rowAds"><label>Billboards</label><div class="seg" id="segAds"><button data-v="on">Ads on</button><button data-v="off">Ads off</button></div></div>
         <button class="btn" id="btnPlay">PLAY</button>
+        <button class="btn ghost" id="btnOffers">🎟 My offers</button>
         <div class="note" id="controlsNote">
-            <kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>L-Click</kbd> fire · <kbd>R-Click</kbd> aim down sights · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump (jump at a container, danfo or kiosk to climb it) · <kbd>C</kbd> crouch, or slide while sprinting · <kbd>F</kbd> hit up close · <kbd>G</kbd> banger · <kbd>H</kbd> smoke · <kbd>R</kbd> reload · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapons · <kbd>E</kbd> hold to arrest / revive · <kbd>V</kbd> first/third person · <kbd>Tab</kbd> scores · <kbd>Esc</kbd> pause
+            <kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>L-Click</kbd> fire · <kbd>R-Click</kbd> aim down sights · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump (jump at a container, danfo or kiosk to climb it) · <kbd>C</kbd> crouch, or slide while sprinting · <kbd>F</kbd> hit up close · hold <kbd>G</kbd> to aim a throw and let go (add <kbd>R-Click</kbd> for a soft lob, <kbd>L-Click</kbd> to put it away) · <kbd>T</kbd> next throwable · <kbd>H</kbd> quick smoke · <kbd>R</kbd> reload · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapons · <kbd>E</kbd> hold to arrest / revive · <kbd>V</kbd> first/third person · <kbd>Tab</kbd> scores · <kbd>Esc</kbd> pause
         </div>
         <div class="note">Nobody dies in Oshodi. Players who get hit go <b>down</b>. Enemies hold <kbd>E</kbd> to arrest them for a point, and teammates hold <kbd>E</kbd> to revive. A downed player gets back up on their own if nobody reaches them.</div>
-        <div class="note">Watch for the <b>money bag</b>. Carry it to your own base for +3. Smoke hides you from the bots, crouching keeps your steps quiet, and looking away beats a banger.</div>
+        <div class="note">Watch for the <b>money bag</b>. Carry it to your own base for +3. Crouching keeps your steps quiet.</div>
+        <div class="note">Throwables: 💧 <b>Pure Water</b> slows enemies and washes out gas. 💥 <b>Flashbang / Knockout</b> blinds anyone looking at it. 💨 <b>Smoke</b> hides you from the bots. 🌶️ <b>Tear gas / Pepper bomb</b> chokes them out of cover. Refill at your base or at the blue coolers.</div>
         <a class="back" href="index.html">← Back to the chase game</a>
+    </div>
+</div>
+
+<!-- Offers saved from billboards -->
+<div id="offers" class="overlay hidden">
+    <div class="card" style="width:min(460px,100%)">
+        <h2 class="title" style="font-size:32px">MY OFFERS</h2>
+        <div id="offerList" class="note"></div>
+        <button class="btn" id="btnOffersClose">CLOSE</button>
     </div>
 </div>
 
@@ -334,7 +351,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 const SETTINGS_KEY = 'ptn-oshodi-settings';
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage blocked */ } }
-const settings = Object.assign({ name: 'Player', team: 0, difficulty: 'normal', view: 'fps', sens: 1, quality: IS_TOUCH ? 'low' : 'high', time: 'day' }, loadSettings());
+const settings = Object.assign({ name: 'Player', team: 0, difficulty: 'normal', view: 'fps', sens: 1, quality: IS_TOUCH ? 'low' : 'high', time: 'day', ads: 'on' }, loadSettings());
 
 // ==========================================================================
 // Rules & tuning
@@ -359,7 +376,17 @@ const WEAPONS = {
     pistol:  { name: 'TASER PISTOL',    auto: false, interval: 0.2,  dmg: 24, pellets: 1, spread: 0.012, ads: 0.005, mag: 12, reload: 1.5, range: 50,  falloff: [15, 40, 0.5],  kick: 0.022, head: 1.5,  fov: 60, range_ai: 12, stun: 0.7 },
 };
 const MELEE = { dmg: 75, pellets: 1, falloff: [9, 10, 1], head: 1, stun: 0.9, reach: 2.3, interval: 0.85 };
-const NADES = { bang: 2, smoke: 1 };          // carried by everyone; topped up on respawn or by visiting your base
+// Carried by everyone; topped up on respawn, at your base, or from a cooler on the street
+const NADES = { water: 3, bang: 2, smoke: 1, gas: 1 };
+const NADE_ORDER = ['water', 'bang', 'smoke', 'gas'];
+const NADE_INFO = { // names per side: [police, thieves]
+    water: { name: ['PURE WATER', 'PURE WATER'], icon: '💧', fuse: 6, ring: 2.4 },
+    bang:  { name: ['FLASHBANG', 'KNOCKOUT'], icon: '💥', fuse: 1.5, ring: 3 },
+    smoke: { name: ['SMOKE', 'GENERATOR SMOKE'], icon: '💨', fuse: 1.2, ring: 4.2 },
+    gas:   { name: ['TEAR GAS', 'PEPPER BOMB'], icon: '🌶️', fuse: 1.1, ring: 4 },
+};
+const WATER_HIT = { dmg: 24, pellets: 1, falloff: [1.2, 2.6, 0.4], head: 1 };
+const GAS_TICK = { dmg: 7, pellets: 1, falloff: [90, 99, 1], head: 1 }, GAS_LIFE = 8;
 const NADE_G = 14, SMOKE_R = 4.2, SMOKE_LIFE = 11, BANG_R = 13;
 const STAMINA = { run: 6.5, rest: 4, wait: 0.8 }; // seconds of sprint, seconds to refill, pause before refilling
 const BAG = { first: 25, again: 30, points: 3, slow: 0.86 };
@@ -794,38 +821,177 @@ function signGeo(w, h, idx) {
     return geo;
 }
 
-function billboardTex(draw) { return makeTex(1024, 512, draw, false); }
-const BILLBOARDS = [
-    billboardTex((g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#b91c1c'); gr.addColorStop(1, '#f97316');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#fde047'; g.beginPath(); g.arc(800, 270, 170, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ea580c'; g.beginPath(); g.arc(800, 270, 140, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#fff'; g.textBaseline = 'middle';
-        fitText(g, 'JOLLOF KINGDOM', 600, 110); g.fillText('JOLLOF KINGDOM', 50, 170);
-        fitText(g, 'Party jollof every day', 560, 52, '700'); g.fillText('Party jollof every day', 54, 280);
-        g.fillStyle = '#fde68a'; fitText(g, 'Oshodi • Ikeja • Yaba', 560, 42, '700'); g.fillText('Oshodi • Ikeja • Yaba', 54, 360);
-    }),
-    billboardTex((g, w, h) => {
-        g.fillStyle = '#f2b705'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#111'; g.fillRect(0, 330, w, 34); g.fillRect(0, 390, w, 34);
-        g.textBaseline = 'middle'; fitText(g, 'DANFO EXPRESS', 900, 130); g.fillText('DANFO EXPRESS', 50, 140);
-        fitText(g, 'Lagos to anywhere. No wahala.', 900, 58, '700'); g.fillText('Lagos to anywhere. No wahala.', 54, 255);
-    }),
-    billboardTex((g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0f172a'); gr.addColorStop(1, '#1e3a8a');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#38bdf8'; g.textBaseline = 'middle';
-        fitText(g, 'NAIJA DATA 5G', 900, 130); g.fillText('NAIJA DATA 5G', 50, 160);
-        g.fillStyle = '#fff'; fitText(g, 'Browse like oga. ₦500 for 2GB.', 900, 56, '700'); g.fillText('Browse like oga. ₦500 for 2GB.', 54, 290);
-    }),
-    billboardTex((g, w, h) => {
-        g.fillStyle = '#14532d'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#fff'; g.textBaseline = 'middle';
-        fitText(g, 'EKO O NI BAJE', 900, 130); g.fillText('EKO O NI BAJE', 50, 170);
-        g.fillStyle = '#bbf7d0'; fitText(g, 'Keep Oshodi clean. Use the bin.', 900, 56, '700'); g.fillText('Keep Oshodi clean. Use the bin.', 54, 300);
-    }),
-];
+// ---------- Billboard ads ----------
+// Same ads-config.json and saved data as the chase game (see ADS.md). The file is checked before use:
+// https links only, clamped numbers, trimmed text. The brands below are made up and show if it can't be loaded.
+const AD_DEFAULTS = {
+    campaignId: 'demo', viewSeconds: 5, rotateSeconds: 10,
+    creatives: [
+        ['naija-cola', 'NAIJA COLA', 'Taste the Vibe', '#dc2626', '#7f1d1d', '🥤', 'COLA10', '10% off your next bottle'],
+        ['jollof-express', 'JOLLOF EXPRESS', 'Hot. Fast. Party-ready.', '#f97316', '#9a3412', '🍛', 'JOLLOF15', '15% off party trays'],
+        ['payquick', 'PAYQUICK', 'Send ₦ in 2 seconds', '#16a34a', '#064e3b', '📲', 'QUICK500', '₦500 bonus on first transfer'],
+        ['lagosnet-5g', 'LAGOSNET 5G', 'Faster than Third Mainland traffic', '#2563eb', '#5b21b6', '📶', 'NET5G', 'Free 5GB on signup'],
+    ].map(([id, brand, tagline, c1, c2, icon, promoCode, cta]) => ({ id, brand, tagline, colors: [c1, c2], icon, promoCode, cta })),
+};
+const AD_KEYS = { stats: 'pt_ad_stats_v1', queue: 'pt_ad_queue_v1', offers: 'pt_offers_v1' };
+const readStore = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const writeStore = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
+function readAdConfig(raw) {
+    const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), hex = (v, d) => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : d);
+    const link = (v) => { try { const u = new URL(v); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+    const num = (v, lo, hi, d) => (v == null || v === '' || !Number.isFinite(+v) ? d : clamp(+v, lo, hi));
+    if (!raw || !Array.isArray(raw.creatives)) return null;
+    const now = Date.now();
+    const creatives = raw.creatives.filter((c) => c && typeof c.brand === 'string' && c.brand.trim() && !(Date.parse(c.startDate) > now) && !(Date.parse(c.endDate) < now)).slice(0, 12).map((c, i) => ({
+        id: str(c.id, 40).replace(/[^\w-]/g, '') || `ad-${i}`, brand: str(c.brand, 24).toUpperCase(), tag: str(c.tagline, 60), cta: str(c.cta, 40),
+        c1: hex(c.colors?.[0], '#2563eb'), c2: hex(c.colors?.[1], '#1e3a8a'), fg: hex(c.textColor, '#ffffff'), icon: str(c.icon, 8),
+        code: str(c.promoCode, 20).toUpperCase().replace(/[^A-Z0-9_-]/g, ''), url: link(c.url), image: link(c.image), expires: str(c.offerExpires, 30),
+        zones: Array.isArray(c.placements) && c.placements.length ? c.placements.map(String) : ['all'], exclusive: !!c.exclusive,
+    }));
+    const viewSeconds = num(raw.viewSeconds, 1, 30, 5);
+    return { campaignId: str(raw.campaignId, 40) || 'demo', viewSeconds, rotateSeconds: Math.max(viewSeconds + 3, num(raw.rotateSeconds, 6, 60, 10)), allowToggle: raw.allowPlayerToggle !== false, endpoint: link(raw.trackingEndpoint), creatives };
+}
+function drawAd(g, w, h, c, img) {
+    if (img) { // fill the board, cropping whatever doesn't fit
+        const k = Math.max(w / img.width, h / img.height);
+        g.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+        if (c.url) drawQR(g, adLink(c), w - 230, 30, 200);
+        return;
+    }
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, c.c1); gr.addColorStop(1, c.c2);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.10)';
+    for (const [x, y, q] of [[w * 0.84, h * 0.4, 230], [w * 0.98, h * 0.95, 170]]) { g.beginPath(); g.arc(x, y, q, 0, Math.PI * 2); g.fill(); }
+    g.textBaseline = 'middle'; g.fillStyle = c.fg;
+    fitText(g, c.brand, 640, 140); g.fillText(c.brand, 48, 105);
+    fitText(g, c.tag, 640, 62, '700'); g.fillText(c.tag, 52, 210);
+    if (!(c.url && drawQR(g, adLink(c), 760, 40, 240))) { g.save(); g.textAlign = 'center'; g.font = '210px sans-serif'; g.fillText(c.icon || '⭐', 855, 165); g.restore(); }
+    g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(0, h - 205, w, 205); // the walkway railing covers the lowest part
+    g.fillStyle = '#fff'; fitText(g, c.cta, c.code ? 560 : 900, 54, '700'); g.fillText(c.cta, 52, h - 135);
+    if (c.code) {
+        g.fillStyle = '#fde047'; g.fillRect(660, h - 180, 320, 88);
+        g.fillStyle = '#111'; g.textAlign = 'center'; fitText(g, c.code, 290, 60); g.fillText(c.code, 820, h - 134); g.textAlign = 'left';
+    }
+}
+const adLink = (c) => { const u = new URL(c.url); for (const [k, v] of [['utm_source', 'oshodi-showdown'], ['utm_medium', 'billboard'], ['utm_campaign', c.id]]) if (!u.searchParams.has(k)) u.searchParams.set(k, v); return u.href; };
+function drawQR(g, text, x, y, size) {
+    if (!window.qrcode) return false;
+    try {
+        const q = window.qrcode(0, 'L'); q.addData(text); q.make();
+        const n = q.getModuleCount(), m = size / (n + 6);
+        g.fillStyle = '#fff'; g.fillRect(x, y, size, size); g.fillStyle = '#000';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + (c + 3) * m, y + (r + 3) * m, m + 0.3, m + 0.3);
+        return true;
+    } catch { return false; }
+}
+const civicTex = makeTex(1024, 512, (g, w, h) => { // shown when a player turns ads off, or no ad fits a board
+    g.fillStyle = '#14532d'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.textBaseline = 'middle';
+    fitText(g, 'EKO O NI BAJE', 900, 130); g.fillText('EKO O NI BAJE', 50, 190);
+    g.fillStyle = '#bbf7d0'; fitText(g, 'Keep Oshodi clean. Use the bin.', 900, 56, '700'); g.fillText('Keep Oshodi clean. Use the bin.', 54, 320);
+}, false);
+const adBoards = []; // { zone, mat, pos, nx, nz, list, i, t }
+const ads = { cfg: readAdConfig(AD_DEFAULTS), seen: new Map(), done: new Set(), checkT: 0, target: null, session: Math.random().toString(36).slice(2, 10), stats: readStore(AD_KEYS.stats, {}), queue: readStore(AD_KEYS.queue, []) };
+function adTexture(c) {
+    if (c.tex) return c.tex;
+    c.tex = makeTex(1024, 512, (g, w, h) => drawAd(g, w, h, c), false);
+    if (c.image) {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => { drawAd(c.tex.image.getContext('2d'), 1024, 512, c, img); c.tex.needsUpdate = true; };
+        img.src = c.image;
+    }
+    return c.tex;
+}
+function showAd(b) {
+    const c = settings.ads === 'off' ? null : b.list[b.i % b.list.length];
+    b.ad = c || null;
+    b.mat.map = b.mat.emissiveMap = c ? adTexture(c) : civicTex;
+}
+function applyAds() {
+    adBoards.forEach((b, k) => {
+        const fit = ads.cfg.creatives.filter((c) => c.zones.includes('all') || c.zones.includes(b.zone)), sole = fit.filter((c) => c.exclusive && c.zones.includes(b.zone));
+        b.list = sole.length ? sole : fit; b.i = k * 3; b.t = ads.cfg.rotateSeconds * (0.6 + (k % 5) * 0.2);
+        showAd(b);
+    });
+    $('rowAds').classList.toggle('hidden', !ads.cfg.allowToggle);
+}
+async function loadAds() {
+    try {
+        const res = await fetch('ads-config.json', { cache: 'no-store' }), cfg = res.ok && readAdConfig(await res.json());
+        if (!cfg) throw new Error(res.ok ? 'not a valid ads file' : `HTTP ${res.status}`);
+        ads.cfg = cfg;
+    } catch (e) { console.info('Using the built-in demo ads:', e.message); }
+    if (!ads.cfg.allowToggle) settings.ads = 'on';
+    if (ads.cfg.creatives.some((c) => c.url)) await new Promise((done) => {
+        const el = document.createElement('script'); el.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; el.onload = el.onerror = done; document.head.append(el); setTimeout(done, 4000);
+    });
+    applyAds();
+}
+function trackAd(type, c, b) {
+    const s = ads.stats[c.id] ||= { brand: c.brand, glances: 0, views: 0, attention: 0, saved: 0, copies: 0, opens: 0 }, key = { glance: 'glances', view: 'views', offer_saved: 'saved', offer_copy: 'copies', offer_open: 'opens' }[type];
+    s[key]++;
+    ads.queue.push({ t: Date.now(), type, campaign: ads.cfg.campaignId, creative: c.id, brand: c.brand, board: b ? adBoards.indexOf(b) : null, zone: b ? b.zone : null, session: ads.session, game: 'oshodi-showdown' });
+    if (ads.queue.length > 500) ads.queue.splice(0, ads.queue.length - 500);
+    writeStore(AD_KEYS.queue, ads.queue); writeStore(AD_KEYS.stats, ads.stats);
+}
+function sendAdEvents() { // only if the config names somewhere to send them
+    if (!ads.cfg.endpoint || !ads.queue.length || !navigator.sendBeacon) return;
+    const batch = ads.queue.slice(0, 100);
+    if (navigator.sendBeacon(ads.cfg.endpoint, new Blob([JSON.stringify({ schema: 1, session: ads.session, events: batch })], { type: 'text/plain;charset=UTF-8' }))) { ads.queue.splice(0, batch.length); writeStore(AD_KEYS.queue, ads.queue); }
+}
+setInterval(sendAdEvents, 30000);
+addEventListener('pagehide', sendAdEvents);
+const _ad = { dir: new V3(), to: new V3(), at: new V3() };
+function updateAds(dt) {
+    for (const b of adBoards) if ((b.t -= dt) <= 0) { b.t = ads.cfg.rotateSeconds; b.i++; showAd(b); }
+    if (gameState !== 'playing' || settings.ads === 'off') return;
+    // Four times a second: which board is the player really looking at?
+    if ((ads.checkT -= dt) <= 0) {
+        ads.checkT = 0.25; ads.target = null;
+        let best = 0.9;
+        camera.getWorldDirection(_ad.dir);
+        for (const b of adBoards) {
+            if (!b.ad) continue;
+            _ad.to.subVectors(b.pos, camera.position);
+            const dist = _ad.to.length(), k = _ad.to.dot(_ad.dir) / dist;
+            if (dist > 55 || k < best || (_ad.to.x * b.nx + _ad.to.z * b.nz) / dist > -0.3) continue;
+            if (!hasLOS(camera.position, _ad.at.set(b.pos.x + b.nx * 0.3, b.pos.y, b.pos.z + b.nz * 0.3), 0)) continue;
+            best = k; ads.target = b;
+        }
+    }
+    const b = ads.target, c = b && b.ad;
+    if (!c) return;
+    const was = ads.seen.get(c.id) || 0, t = was + dt;
+    ads.seen.set(c.id, t);
+    if (was < 1 && t >= 1) trackAd('glance', c, b);
+    if (t < ads.cfg.viewSeconds || ads.done.has(c.id)) return;
+    ads.done.add(c.id); trackAd('view', c, b);
+    ads.stats[c.id].attention += t;
+    if (!c.code && !c.url) return;
+    const list = readStore(AD_KEYS.offers, []);
+    if (list.some((o) => o.id === c.id)) return;
+    list.unshift({ id: c.id, brand: c.brand, tag: c.tag, cta: c.cta, code: c.code, url: c.url, expires: c.expires, at: Date.now() });
+    writeStore(AD_KEYS.offers, list.slice(0, 30)); trackAd('offer_saved', c, b);
+    const div = document.createElement('div');
+    div.textContent = `🎟 ${c.brand} offer saved. See it in the menu.`;
+    hud.feedEl.prepend(div); setTimeout(() => div.remove(), 6000);
+}
+function showOffers() {
+    const list = readStore(AD_KEYS.offers, []), box = $('offerList');
+    box.replaceChildren();
+    if (!list.length) box.textContent = `No offers yet. Keep a billboard in view for ${ads.cfg.viewSeconds} seconds during a match to save its offer here.`;
+    for (const o of list) {
+        const row = document.createElement('div'), add = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; row.append(e); return e; };
+        row.className = 'offer';
+        add('b', String(o.brand || '')); add('span', [o.cta, o.expires && `until ${o.expires}`].filter(Boolean).join(' · '));
+        if (o.code) add('button', o.code, 'code').addEventListener('click', async (e) => {
+            try { await navigator.clipboard.writeText(o.code); e.target.textContent = 'Copied ✓'; trackAd('offer_copy', o); } catch { getSelection().selectAllChildren(e.target); }
+        });
+        if (/^https:\/\//.test(o.url)) add('button', 'Open offer', 'code').addEventListener('click', () => { trackAd('offer_open', o); window.open(adLink(o), '_blank', 'noopener'); });
+        box.append(row);
+    }
+    $('offers').classList.remove('hidden');
+}
 function radialTex(stops, size = 128) {
     return makeTex(size, size, (g, w, h) => {
         const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -1256,18 +1422,20 @@ function streetLamp(x, z, ry) {
     const head = new V3(0, 0, 1.5).applyMatrix4(F);
     lightPool(head.x, head.z, 5.5);
 }
-function billboard(x, z, ry, tex, h = 7) {
-    const F = frame(x, 0, z, ry);
-    for (const sx of [-2.2, 2.2]) box(F, sx, h / 2, 0, 0.3, h, 0.3, M.lamp);
+// An 8 x 4 m board. h is the bottom of the panel; legs reach down to foot. Boards over the road have no collision.
+function billboard(x, z, ry, zone, h = 7, foot = 0, wide = 2.2) {
+    const F = frame(x, 0, z, ry), over = zone !== 'street';
+    for (const sx of [-wide, wide]) box(F, sx, (h + foot) / 2, over ? -0.15 : 0, 0.3, h - foot, 0.3, M.lamp, { solid: !over });
     box(F, 0, h + 1.7, -0.12, 8.4, 3.8, 0.2, M.black, { solid: false });
     if (HAS_ENV()) put(F, 'billboard', 0, h, 0);
-    const mat = std({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 });
-    glowMats.push([mat, 0.18]);
+    else for (let i = -1; i <= 1; i++) box(F, i * 2.6, h - 0.15, 0.6, 0.12, 0.12, 0.9, M.lamp, { solid: false });
+    const base = over ? 0.4 : 0.18, mat = std({ map: civicTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: civicTex, emissiveIntensity: base });
+    glowMats.push([mat, base]);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), mat);
     mesh.applyMatrix4(localMatrix(F, 0, h + 1.7, 0.0, 0, 0, 0));
     mesh.castShadow = true;
     scene.add(mesh);
-    if (!HAS_ENV()) for (let i = -1; i <= 1; i++) box(F, i * 2.6, h - 0.15, 0.6, 0.12, 0.12, 0.9, M.lamp, { solid: false });
+    adBoards.push({ zone, mat, pos: new V3(x, h + 1.7, z), nx: Math.sin(ry), nz: Math.cos(ry), list: [], i: 0, t: 5, ad: null });
 }
 // The same building from Blender parts: recessed shop bays, windows with hoods, balconies, roof edge and tanks.
 function modelledBuilding(F, cx, cz, ry, w, d, floors, R) {
@@ -1652,10 +1820,14 @@ function buildMap() {
     }
     for (const x of [-43, -9, 25, 59]) cable(new V3(x, 6.7, -10.1), new V3(x, 6.7, 10.1), 0.7);
     roadDecals(RV);
-    billboard(-30, -39.4, 0, BILLBOARDS[0]);
-    billboard(30, 39.4, Math.PI, BILLBOARDS[1]);
-    billboard(-12, 39.6, Math.PI, BILLBOARDS[2], 8);
-    billboard(42, -39.4, 0, BILLBOARDS[3], 8);
+    billboard(-30, -39.4, 0, 'street');
+    billboard(30, 39.4, Math.PI, 'street');
+    billboard(-12, 39.6, Math.PI, 'street', 8);
+    billboard(42, -39.4, 0, 'street', 8);
+    for (const sx of [-1, 1]) {
+        for (const z of [-13, 13]) billboard(sx * 4.2, z, sx * Math.PI / 2, 'bridge', 8.1, 6.4, 3.6); // back to back above the bridge railings
+        billboard(sx * 72.4, 0, -sx * Math.PI / 2, 'gate', 5.6, 0, 3.7);
+    }
     // Base walls: each only blocks the enemy team, bullets pass through. Hazard line marks them.
     for (const [team, sx] of [[POLICE, -1], [THIEF, 1]]) {
         world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 20, 47).setTranslation(sx * BASE_LINE, 20, 0).setCollisionGroups(GROUP_BASE_WALL[team]));
@@ -2477,6 +2649,7 @@ function updateFx(dt) {
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 400);
     updateCases(dt);
+    updateCash(dt);
 }
 
 // ==========================================================================
@@ -2528,6 +2701,8 @@ const SFX = {
     slide() { this.burst(1500, 0.55, 0.16, null, 'bandpass', 500); },
     clink(pos) { const d = camera.position.distanceTo(pos); if (d < 25) this.burst(4200, 0.04, 0.25 / (1 + d / 6), pos, 'bandpass'); },
     bang(pos) { const v = 1 / (1 + camera.position.distanceTo(pos) / 14); this.burst(5000, 0.6, v, pos, 'lowpass', 120); this.burst(180, 0.35, v, pos); },
+    splash(pos) { const v = 0.5 / (1 + camera.position.distanceTo(pos) / 8); this.burst(2600, 0.28, v, pos, 'bandpass', 700); this.burst(900, 0.1, v, pos); },
+    cough(pos) { this.burst(850, 0.13, 0.3, pos, 'bandpass', 380); this.burst(700, 0.16, 0.26, pos, 'bandpass', 300, 0.2); },
     hiss(pos) { this.burst(3800, 1.6, 0.3 / (1 + camera.position.distanceTo(pos) / 8), pos, 'highpass'); },
     ring(k) { this.blip(3100, 2.2 * k, 'sine', 0.09 * k); },
     shot(kind, dist = 0, pos = null) {
@@ -2591,7 +2766,7 @@ class Character {
         this.weapon = 'rifle'; this.cool = 0; this.reloadT = 0; this.switchT = 0; this.bloom = 0; this.ads = false; this.sprinting = false;
         this.interact = null; this.interactT = 0;
         this.stats = { downs: 0, arrests: 0, revives: 0, arrested: 0, points: 0 };
-        this.nades = { ...NADES }; this.resupplyT = 0; this.throwT = 0; this.meleeT = 0;
+        this.nades = { ...NADES }; this.resupplyT = 0; this.throwT = 0; this.meleeT = 0; this.nade = 'bang'; this.aimNade = false; this.choke = 0;
         this.stamina = 1; this.staminaWait = 0; this.winded = false; this.slideT = 0; this.slideDir = new V3(); this.slideCool = 0;
         this.limp = 0; this.streak = 0; this.adrenaline = 0; this.hurtBy = new Map(); this.landed = 0; this.reloadDur = 1;
         this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50 - seed * 3, 0));
@@ -2619,6 +2794,8 @@ class Character {
     }
     dispose() {
         scene.remove(this.model.root);
+        if (this.anim.heldObj) this.anim.heldObj.removeFromParent();
+        clearDrop(this.anim);
         this.model.root.traverse((o) => { if (o.isMesh && o.geometry !== CG_LABEL && !o.userData.shared) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
         if (this.reviveTag) scene.remove(this.reviveTag);
         if (this.bar) { scene.remove(this.bar); this.bar.material.map.dispose(); this.bar.material.dispose(); }
@@ -2798,10 +2975,11 @@ function currentSpread(c) {
     s += Math.min(c.speedXZ / 7, 1) * (c.ads ? 0.008 : 0.022);
     if (!c.grounded) s += 0.04;
     if (c.slideT > 0) s += 0.02;
+    if (c.choke > 0) s += 0.03;
     return s + c.bloom;
 }
 // How much wounds, stuns and loot slow someone down
-const slowed = (c) => (c.stun > 0 ? 0.5 : 1) * (c.limp > 0 ? 0.75 : 1) * (bag.carrier === c ? BAG.slow : 1) * (c.adrenaline > 0 ? 1.1 : 1);
+const slowed = (c) => (c.stun > 0 ? 0.5 : 1) * (c.limp > 0 ? 0.75 : 1) * (c.choke > 0 ? 0.75 : 1) * (bag.carrier === c ? BAG.slow : 1) * (c.adrenaline > 0 ? 1.1 : 1);
 function muzzleWorld(c, out) {
     const gun = c.model.guns[c.weapon];
     gun.updateWorldMatrix(true, false);
@@ -2895,10 +3073,45 @@ function meleeAttack(c) {
     if (c.isPlayer) { hud.hitmarker(res); damageNumber(at.setY(best.pos.y + 2), Math.round(best.lastDmg), false); camState.shake = 0.4; }
 }
 
-// ---------- Throwables: bangers blind and deafen, smoke blocks sight (bots can't see through it either) ----------
+// ---------- Throwables ----------
+// Pure Water: bursts on impact, hurts a little, slows, and washes out tear gas. Banger: blinds and stuns.
+// Smoke: blocks sight, for bots too. Tear gas / pepper bomb: chokes anyone who stays in it.
 const nades = [];
-const nadeGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.13, 10);
-const nadeMat = { bang: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 }), smoke: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.6 }) };
+const needsNades = (c) => NADE_ORDER.some((k) => c.nades[k] < NADES[k]);
+const nadeParts = (() => {
+    const mat = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n);
+    // A sachet is a pillow: thick in the middle, pinched at the sealed edges
+    const sachet = new THREE.BoxGeometry(0.105, 0.135, 0.05, 8, 10, 2), sp = sachet.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+        const x = sp.getX(i) / 0.0525, y = sp.getY(i) / 0.0675;
+        sp.setZ(i, sp.getZ(i) * (0.06 + 0.94 * Math.sqrt(Math.max(0, (1 - x * x) * (1 - y * y * y * y)))));
+    }
+    sachet.computeVertexNormals();
+    const label = makeTex(128, 160, (g, w, h) => {
+        g.fillStyle = '#dff1fb'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
+        g.textAlign = 'center'; g.font = '700 30px Arial'; g.fillText('PURE', w / 2, 62); g.fillText('WATER', w / 2, 94);
+        g.font = '700 13px Arial'; g.fillStyle = '#0ea5e9'; g.fillText('OSHODI TABLE WATER', w / 2, 120, w - 8);
+    }, false);
+    const water = new THREE.MeshStandardMaterial({ map: label, roughness: 0.18, transparent: true, opacity: 0.88 });
+    const stick = cyl(0.014, 0.014, 0.12, 10), can = cyl(0.031, 0.031, 0.115), band = cyl(0.0318, 0.0318, 0.024), cap = cyl(0.017, 0.024, 0.028), lever = new THREE.BoxGeometry(0.012, 0.085, 0.006);
+    const ring = new THREE.TorusGeometry(0.014, 0.0028, 6, 14), fuse = cyl(0.0025, 0.0025, 0.05, 5), nylon = new THREE.SphereGeometry(0.048, 14, 10), knot = new THREE.ConeGeometry(0.026, 0.045, 9);
+    const red = mat(0xc81e1e), dark = mat(0x23272d, 0.45, 0.5), steel = mat(0x9aa1a8, 0.35, 0.8), yellow = mat(0xfacc15), rust = mat(0x8a5a35, 0.8, 0.3), white = mat(0xe5e7eb), green = mat(0x15803d), pepper = mat(0xb4330f, 0.35), twine = mat(0xd6c7a1, 0.9);
+    const canister = (body, stripe) => [[can, body], [band, stripe, 0, 0.028], [cap, steel, 0, 0.071], [lever, steel, 0.027, 0.04], [ring, steel, -0.03, 0.074]];
+    return {
+        water: [[[sachet, water]]],
+        bang: [canister(dark, white), [[stick, red, 0.015, 0, 0.009], [stick, red, -0.015, 0, 0.009], [stick, red, 0, 0, -0.017], [cyl(0.033, 0.033, 0.018, 12), yellow], [fuse, twine, 0, 0.08]]],
+        smoke: [canister(steel, green), canister(rust, dark)],
+        gas: [canister(white, red), [[nylon, pepper], [knot, pepper, 0, 0.058], [cyl(0.01, 0.01, 0.012, 8), twine, 0, 0.042]]],
+    };
+})();
+function nadeModel(kind, team) {
+    const g = new THREE.Group(), parts = nadeParts[kind];
+    for (const [geo, m, x = 0, y = 0, z = 0] of parts[team] || parts[0]) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.userData.shared = true; g.add(o); }
+    return g;
+}
+const groundAt = (x, z) => { const h = world.castRay(new RAPIER.Ray({ x, y: 1.8, z }, { x: 0, y: -1, z: 0 }), 3, true, undefined, RAY_STATIC_ONLY); return h ? 1.8 - h.timeOfImpact : 0; };
 const texSmoke = makeTex(256, 256, (g, w) => {
     g.clearRect(0, 0, w, w);
     const R = mulberry32(5);
@@ -2909,7 +3122,7 @@ const texSmoke = makeTex(256, 256, (g, w) => {
         g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
 }, false);
-const cloudPool = Array.from({ length: 4 }, () => {
+const cloudPool = Array.from({ length: 6 }, () => {
     const g = new THREE.Group(), mats = [0, 1, 2].map((i) => new THREE.SpriteMaterial({ map: texSmoke, rotation: i * 2.1, transparent: true, opacity: 0, depthWrite: false })), mat = mats[0];
     for (let i = 0; i < 16; i++) {
         const a = i * 2.4, q = Math.sqrt((i + 0.5) / 16) * SMOKE_R * 0.72, sp = new THREE.Sprite(mats[i % 3]);
@@ -2918,61 +3131,184 @@ const cloudPool = Array.from({ length: 4 }, () => {
         g.add(sp);
     }
     g.visible = false; scene.add(g);
-    return { g, mat, mats, t: 0, on: false, pos: g.position };
+    return { g, mat, mats, t: 0, on: false, kind: 'smoke', by: null, tick: 0, hit: new Set(), life: SMOKE_LIFE, pos: g.position };
 });
 let cloudIdx = 0;
-nightHooks.push((n) => { for (const c of cloudPool) c.mats.forEach((m, i) => m.color.setScalar((0.72 - i * 0.09) * (1 - 0.78 * n))); });
+let cloudNight = 0;
+const GAS_TINT = [[0.82, 0.86, 0.62], [0.95, 0.5, 0.26]];
+function tintCloud(c) {
+    const [cr, cg, cb] = c.kind === 'gas' ? GAS_TINT[c.by?.team ?? 0] : [1, 1, 1], k = 1 - 0.78 * cloudNight;
+    c.mats.forEach((m, i) => { const v = (0.72 - i * 0.09) * k; m.color.setRGB(v * cr, v * cg, v * cb); });
+}
+nightHooks.push((n) => { cloudNight = n; cloudPool.forEach(tintCloud); });
+function startCloud(n) {
+    const c = cloudPool[cloudIdx++ % cloudPool.length];
+    c.kind = n.kind; c.by = n.by; c.life = n.kind === 'gas' ? GAS_LIFE : SMOKE_LIFE; c.tick = 0.4; c.hit.clear();
+    c.on = true; c.t = 0; c.g.visible = true; c.pos.set(n.pos.x, n.pos.y - 0.1, n.pos.z);
+    tintCloud(c);
+    SFX.hiss(n.pos);
+}
 function throwNade(c, kind, vel) {
     if (c.state !== 'active' || c.nades[kind] <= 0 || c.throwT > 0 || c.mantle || c.interact) return false;
     c.nades[kind]--; c.throwT = 0.5; c.cool = Math.max(c.cool, 0.5); c.reloadT = 0; c.shield = 0;
-    const mesh = new THREE.Mesh(nadeGeo, nadeMat[kind]);
+    const mesh = nadeModel(kind, c.team);
     c.eye(mesh.position); mesh.position.y -= 0.1;
     scene.add(mesh);
-    nades.push({ kind, mesh, pos: mesh.position, vel, t: kind === 'bang' ? 1.5 : 1.2, by: c });
+    const n = { kind, mesh, pos: mesh.position, vel, t: NADE_INFO[kind].fuse, age: 0, by: c, tag: null };
+    if (player && c.team !== player.team && kind !== 'smoke') { n.tag = makeLabel(`⚠ ${NADE_INFO[kind].name[c.team]}`, '#fca5a5', 'rgba(60,0,0,.6)', false); scene.add(n.tag); }
+    nades.push(n);
     if (c.isPlayer) SFX.swing();
     return true;
 }
-function playerThrow(kind) {
+function removeNade(n) { scene.remove(n.mesh); if (n.tag) { scene.remove(n.tag); n.tag.material.dispose(); } }
+// Where a throw goes: straight and hard, or a soft lob when also holding aim
+function throwVelocity(lob) {
+    const v = new V3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(lob ? 8 : 15);
+    v.y += lob ? 2.4 : 3; v.x += player.vel.x * 0.5; v.z += player.vel.z * 0.5;
+    return v;
+}
+function playerThrow(kind, lob = false) {
     if (!player || gameState !== 'playing') return;
-    const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(15);
-    dir.y += 3; dir.x += player.vel.x * 0.5; dir.z += player.vel.z * 0.5;
-    if (!throwNade(player, kind, dir) && player.nades[kind] <= 0) SFX.click();
+    if (!throwNade(player, kind, throwVelocity(lob)) && player.nades[kind] <= 0) SFX.click();
+    if (player.nades[player.nade] <= 0) cycleNade();
+}
+function cycleNade() {
+    const i = NADE_ORDER.indexOf(player.nade);
+    for (let k = 1; k <= 4; k++) { const n = NADE_ORDER[(i + k) % 4]; if (player.nades[n] > 0) { player.nade = n; SFX.click(); return; } }
+}
+// One step of flight with bounces. Returns how hard it hit something (0 if it didn't).
+function flyNade(pos, vel, dt) {
+    vel.y -= NADE_G * dt;
+    let left = dt, hard = 0;
+    for (let k = 0; k < 2 && left > 1e-4; k++) {
+        const v = vel.length();
+        if (v < 0.01) break;
+        const hit = world.castRayAndGetNormal(new RAPIER.Ray(pos, { x: vel.x / v, y: vel.y / v, z: vel.z / v }), v * left + 0.06, true, undefined, RAY_STATIC_ONLY);
+        if (!hit) { pos.addScaledVector(vel, left); break; }
+        const go = Math.max(0, hit.timeOfImpact - 0.06), n = hit.normal;
+        pos.addScaledVector(vel, go / v); left -= go / v;
+        const dn = vel.x * n.x + vel.y * n.y + vel.z * n.z;
+        hard = Math.max(hard, -dn, 0.01);
+        if (dn >= 0) { pos.x += n.x * 0.07; pos.y += n.y * 0.07; pos.z += n.z * 0.07; break; }
+        vel.x -= 1.4 * dn * n.x; vel.y -= 1.4 * dn * n.y; vel.z -= 1.4 * dn * n.z;
+        vel.multiplyScalar(0.72);
+    }
+    return hard;
 }
 function updateNades(dt) {
     for (let i = nades.length - 1; i >= 0; i--) {
         const n = nades[i];
-        n.t -= dt; n.vel.y -= NADE_G * dt;
-        let left = dt;
-        for (let k = 0; k < 2 && left > 1e-4; k++) {
-            const v = n.vel.length();
-            if (v < 0.01) break;
-            const hit = world.castRayAndGetNormal(new RAPIER.Ray(n.pos, { x: n.vel.x / v, y: n.vel.y / v, z: n.vel.z / v }), v * left + 0.06, true, undefined, RAY_STATIC_ONLY);
-            if (!hit) { n.pos.addScaledVector(n.vel, left); break; }
-            const go = Math.max(0, hit.timeOfImpact - 0.06);
-            n.pos.addScaledVector(n.vel, go / v); left -= go / v;
-            const dn = n.vel.x * hit.normal.x + n.vel.y * hit.normal.y + n.vel.z * hit.normal.z;
-            if (dn >= 0) { n.pos.x += hit.normal.x * 0.07; n.pos.y += hit.normal.y * 0.07; n.pos.z += hit.normal.z * 0.07; break; }
-            n.vel.x -= 1.4 * dn * hit.normal.x; n.vel.y -= 1.4 * dn * hit.normal.y; n.vel.z -= 1.4 * dn * hit.normal.z;
-            n.vel.multiplyScalar(0.72);
-            if (dn < -2) SFX.clink(n.pos);
-        }
-        n.mesh.rotation.x += n.vel.length() * dt * 2;
+        n.t -= dt; n.age += dt;
+        const hard = flyNade(n.pos, n.vel, dt);
+        n.mesh.rotation.x += n.vel.length() * dt * 1.6; n.mesh.rotation.z += n.vel.length() * dt * 0.5;
+        if (n.tag) { n.tag.visible = camera.position.distanceTo(n.pos) < 12; n.tag.position.copy(n.pos).y += 0.4; }
+        if (n.kind === 'water') { // bursts on the first thing it touches
+            if (hard > 0 || chars.some((t) => t !== n.by && t.team !== n.by.team && t.state === 'active' && Math.hypot(t.pos.x - n.pos.x, t.pos.z - n.pos.z) < 0.6 && n.pos.y > t.pos.y - 0.1 && n.pos.y < t.pos.y + 1.9)) n.t = 0;
+        } else if (hard > 2) SFX.clink(n.pos);
         if (n.t > 0) continue;
-        scene.remove(n.mesh); nades.splice(i, 1);
-        if (n.kind === 'bang') detonate(n); else {
-            const c = cloudPool[cloudIdx++ % cloudPool.length];
-            c.on = true; c.t = 0; c.g.visible = true; c.pos.set(n.pos.x, n.pos.y - 0.1, n.pos.z);
-            SFX.hiss(n.pos);
-        }
+        removeNade(n); nades.splice(i, 1);
+        if (n.kind === 'bang') detonate(n); else if (n.kind === 'water') splash(n); else startCloud(n);
     }
     for (const c of cloudPool) {
         if (!c.on) continue;
         c.t += dt;
-        const k = clamp(c.t / 0.9, 0, 1);
+        const k = clamp(c.t / 0.9, 0, 1), gas = c.kind === 'gas';
         c.g.scale.setScalar(0.25 + 0.75 * k); c.g.rotation.y += dt * 0.06;
-        const op = 0.95 * k * clamp((SMOKE_LIFE - c.t) / 2.5, 0, 1);
+        const op = (gas ? 0.5 : 0.95) * k * clamp((c.life - c.t) / (gas ? 1.5 : 2.5), 0, 1);
         c.mats.forEach((m, i) => { m.opacity = op; m.rotation += dt * (i - 1) * 0.12; });
-        if (c.t >= SMOKE_LIFE) { c.on = false; c.g.visible = false; }
+        if (gas && (c.tick -= dt) <= 0 && c.t < c.life - 0.8) {
+            c.tick = 0.5;
+            for (const t of chars) {
+                if (t.state !== 'active' || !gasHurts(c, t) || !inGas(c, t.pos) || t.shield > 0 || baseSafe(t)) continue;
+                if (t.choke <= 0.2) SFX.cough(t.isPlayer ? null : t.pos);
+                t.choke = 1.5;
+                if (t === c.by) continue; // your own gas chokes you but can't down you
+                damage(t, c.by, GAS_TICK, 0, _iv.set(t.pos.x, t.pos.y + 1, t.pos.z));
+                if (!c.hit.has(t)) { c.hit.add(t); award(c.by, 25, c.by.team === POLICE ? 'TEAR GASSED' : 'PEPPERED'); }
+            }
+        }
+        if (c.t >= c.life) { c.on = false; c.g.visible = false; }
+    }
+}
+const inGas = (c, p, pad = 0) => flatDist(c.pos, p) < SMOKE_R * 0.85 + pad && Math.abs(p.y - c.pos.y) < 2.5;
+const gasHurts = (c, t) => t.team !== c.by.team || t === c.by;
+function splash(n) {
+    SFX.splash(n.pos);
+    for (let i = 0; i < 7; i++) puff(_iv.set(n.pos.x + rand(-0.5, 0.5), n.pos.y + rand(0, 0.7), n.pos.z + rand(-0.5, 0.5)), i % 2 ? 0xbfe6ff : 0xffffff, rand(0.5, 1), rand(0.25, 0.5));
+    const g = world.castRay(new RAPIER.Ray({ x: n.pos.x, y: n.pos.y + 0.1, z: n.pos.z }, { x: 0, y: -1, z: 0 }), 2.5, true, undefined, RAY_STATIC_ONLY);
+    if (g) impactMark(new V3(n.pos.x, n.pos.y + 0.1 - g.timeOfImpact, n.pos.z), _up, 2.2); // wet patch
+    for (const c of cloudPool) if (c.on && c.kind === 'gas' && inGas(c, n.pos, 1)) c.t = Math.max(c.t, c.life - 1.2);
+    for (const t of chars) {
+        if (t.state !== 'active') continue;
+        const at = new V3(t.pos.x, t.pos.y + 1, t.pos.z), d = Math.max(0, at.distanceTo(n.pos) - 0.5);
+        if (d > WATER_HIT.falloff[1]) continue;
+        if (t.team === n.by.team) { t.choke = 0; continue; }
+        const res = damage(t, n.by, WATER_HIT, d, at);
+        if (res === 'shield') continue;
+        t.limp = 1.8;
+        if (n.by.isPlayer) { hud.hitmarker(res); damageNumber(at.setY(t.pos.y + 2), Math.round(t.lastDmg), false); if (res !== 'down') award(n.by, 10, 'SOAKED'); }
+    }
+}
+
+// Aim preview: dots along the flight path and a ring where it ends up
+const arcDots = instanced(new THREE.SphereGeometry(0.03, 6, 5), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.85, depthWrite: false }), 30);
+const arcRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+arcDots.visible = arcRing.visible = false; scene.add(arcRing);
+function drawArc() {
+    const c = player, on = !!(c && c.aimNade && c.state === 'active');
+    arcDots.visible = arcRing.visible = on;
+    if (!on) return;
+    const pos = c.eye(new V3()), vel = throwVelocity(input.ads), info = NADE_INFO[c.nade];
+    pos.y -= 0.1;
+    let dots = 0, bounces = 0, near = false;
+    for (let i = 0; i < 58; i++) {
+        const hard = flyNade(pos, vel, 1 / 40);
+        if (i % 2 && i > 3 && dots < 30) arcDots.setMatrixAt(dots++, _im.compose(pos, _iq.identity(), _is.setScalar(0.7 + dots * 0.05)));
+        if ((hard > 0 && ++bounces >= (c.nade === 'water' ? 1 : 3)) || (i + 1) / 40 >= info.fuse) break;
+    }
+    arcDots.count = dots; arcDots.instanceMatrix.needsUpdate = true;
+    const g = world.castRay(new RAPIER.Ray(pos, { x: 0, y: -1, z: 0 }), 12, true, undefined, RAY_STATIC_ONLY);
+    arcRing.position.set(pos.x, g ? pos.y - g.timeOfImpact + 0.05 : pos.y, pos.z);
+    arcRing.scale.setScalar(info.ring);
+    for (const o of chars) if (o.team !== c.team && o.state === 'active' && flatDist(o.pos, pos) < info.ring) near = true;
+    arcRing.material.color.set(near ? 0xf87171 : 0xfde68a);
+}
+
+// Coolers of supplies in the four corners of the market
+const supplies = [];
+function placeSupplies() {
+    const wrap = makeTex(256, 128, (g, w, h) => {
+        g.fillStyle = '#0369a1'; g.fillRect(0, 0, w, h); g.fillStyle = '#e0f2fe'; g.fillRect(0, h * 0.24, w, h * 0.52);
+        g.fillStyle = '#0c4a6e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 38px Arial'; g.fillText('PURE WATER', w / 2, h / 2, w - 16);
+    }, false);
+    const body = new THREE.MeshStandardMaterial({ map: wrap, roughness: 0.5 }), lid = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
+    for (const [x, z] of [[-26, -17], [26, 17], [-26, 17], [26, -17]]) {
+        const cell = nearestFree(cellOf(x, z)), px = cellX(cell), pz = cellZ(cell), g = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.44), body), l = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.07, 0.48), lid);
+        b.position.y = 0.21; l.position.y = 0.45; b.castShadow = l.castShadow = true; g.add(b, l);
+        const top = NADE_ORDER.map((k, i) => { const o = nadeModel(k, i % 2); o.position.set(-0.24 + i * 0.16, 0.55, 0); return o; });
+        g.add(...top);
+        g.position.set(px, groundAt(px, pz), pz);
+        g.rotation.y = z > 0 ? Math.PI : 0;
+        const tag = makeLabel('THROWABLES', '#bae6fd', 'rgba(0,0,0,.5)', true);
+        tag.position.set(px, g.position.y + 1.15, pz);
+        scene.add(g, tag);
+        supplies.push({ g, top, tag, pos: g.position, t: 0 });
+    }
+}
+function updateSupplies(dt) {
+    for (const s of supplies) {
+        s.t = Math.max(0, s.t - dt);
+        const full = s.t <= 0;
+        s.top.forEach((o, i) => { o.visible = full; o.position.y = 0.57 + Math.sin(gameTime * 2.5 + i) * 0.025; o.rotation.y += dt; });
+        s.tag.visible = full && camera.position.distanceTo(s.pos) < 22;
+        if (!full) continue;
+        for (const c of chars) {
+            if (c.state !== 'active' || flatDist(c.pos, s.pos) > 1.4 || Math.abs(c.pos.y - s.pos.y) > 1.4 || !needsNades(c)) continue;
+            c.nades = { ...NADES }; s.t = 30;
+            if (c.isPlayer) { hud.big('THROWABLES FULL'); SFX.reload(); }
+            break;
+        }
     }
 }
 function detonate(n) {
@@ -2997,7 +3333,7 @@ function detonate(n) {
 }
 function smokeBetween(ax, ay, az, bx, by, bz) {
     for (const c of cloudPool) {
-        if (!c.on || c.t < 0.5 || c.t > SMOKE_LIFE - 1.2) continue;
+        if (!c.on || c.kind !== 'smoke' || c.t < 0.5 || c.t > SMOKE_LIFE - 1.2) continue;
         const dx = bx - ax, dy = by - ay, dz = bz - az, px = c.pos.x - ax, py = c.pos.y + 1.4 - ay, pz = c.pos.z - az;
         const k = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
         if (Math.hypot(px - dx * k, py - dy * k, pz - dz * k) < SMOKE_R * 0.75) return true;
@@ -3077,8 +3413,10 @@ function updateBag(dt) {
 const LINES = {
     contact: [['Contact! I don see am!', 'Suspect ahead!', 'Eyes on target!'], ['Olopa dey here!', 'I see police o!', 'Dem don show!']],
     down: [['Suspect down! Cuff am!', 'One down, move in!'], ['Officer don fall!', 'E don go down! Tie am!']],
+    fallen: [['Officer down! Send backup!', 'I don take hit, cover me!'], ['Dem don get me o!', 'Come carry me abeg!']],
     hurt: [['I dey take fire! Cover me!', 'They pin me down!'], ['Dem wan finish me o!', 'Cover me abeg!']],
     bang: [['Flash out!', 'Banger going in!'], ['Knockout dey come!', 'Cover your ear!']],
+    gas: [['Tear gas out!', 'Gas! Gas!'], ['Pepper don land!', 'Make dem cough!']],
     bag: [['I have the money, escort me!', 'Evidence secured, moving!'], ['Money don land! Cover me!', 'I carry the bag, make we run!']],
 };
 let radioT = 0;
@@ -3133,12 +3471,12 @@ function goDown(t, by, head = false) {
         if (by.streak === 3) { hud.revealT = gameTime + 14; hud.big('3 IN A ROW: INFORMANT', 'Enemies show on your map'); }
         if (by.streak === 5) { by.adrenaline = 15; hud.big('5 IN A ROW: ADRENALINE', 'Faster, endless stamina, quick healing'); }
     } else say(by, 'down');
+    say(t, 'fallen');
     if (t.isPlayer) SFX.down();
 }
 function arrest(t, by) {
     t.state = 'arrested'; t.respawnTimer = RULES.respawn;
     t.collider.setEnabled(false);
-    t.model.root.visible = false;
     by.stats.arrests++; t.stats.arrested++; award(by, 200, by.team === POLICE ? 'ARREST' : 'TIED UP');
     score[by.team]++;
     hud.feed(by, '🔗', t);
@@ -3163,12 +3501,12 @@ function respawn(c) {
     c.state = 'active'; c.hp = RULES.maxHp; c.shield = RULES.spawnShield; c.sinceHurt = 99; c.stun = 0;
     for (const k of WEAPON_ORDER) c.weapons[k].mag = WEAPONS[k].mag;
     c.reloadT = 0; c.cool = 0; c.bloom = 0;
-    c.nades = { ...NADES }; c.stamina = 1; c.winded = false; c.slideT = 0; c.limp = 0; c.throwT = 0; c.meleeT = 0; c.hurtBy.clear();
+    c.nades = { ...NADES }; c.stamina = 1; c.winded = false; c.slideT = 0; c.limp = 0; c.throwT = 0; c.meleeT = 0; c.choke = 0; c.aimNade = false; c.hurtBy.clear();
     c.collider.setEnabled(true);
     c.model.root.visible = true;
     c.yaw = c.team === POLICE ? -Math.PI / 2 : Math.PI / 2;
     c.pitch = 0;
-    c.anim.down = 0;
+    c.anim.down = c.anim.held2 = c.anim.give = 0; c.anim.near = c.anim.landed = false; clearDrop(c.anim);
     if (c.ai) c.ai.reset();
     if (c.isPlayer) { look.yaw = c.yaw; look.pitch = 0; }
 }
@@ -3208,9 +3546,9 @@ function weaponTick(c, dt) {
             } else st.mag = W.mag;
         }
     }
-    c.meleeT = Math.max(0, c.meleeT - dt); c.throwT = Math.max(0, c.throwT - dt); c.limp = Math.max(0, c.limp - dt); c.adrenaline = Math.max(0, c.adrenaline - dt);
+    c.meleeT = Math.max(0, c.meleeT - dt); c.throwT = Math.max(0, c.throwT - dt); c.limp = Math.max(0, c.limp - dt); c.choke = Math.max(0, c.choke - dt); c.adrenaline = Math.max(0, c.adrenaline - dt);
     c.resupplyT -= dt;
-    if (c.resupplyT <= 0 && c.state === 'active' && inBase(c.pos, c.team) && (c.nades.bang < NADES.bang || c.nades.smoke < NADES.smoke)) {
+    if (c.resupplyT <= 0 && c.state === 'active' && inBase(c.pos, c.team) && needsNades(c)) {
         c.nades = { ...NADES }; c.resupplyT = 25;
         if (c.isPlayer) { hud.big('RESUPPLIED'); SFX.reload(); }
     }
@@ -3278,6 +3616,13 @@ class Bot {
         say(c, 'hurt');
         if (c.hp < 70 && Math.random() < 0.5) this.lob('smoke', c.pos.clone().lerp(from.pos, 0.25));
     }
+    danger() {
+        const c = this.c;
+        for (const k of cloudPool) if (k.on && k.kind === 'gas' && k.t < k.life - 1 && gasHurts(k, c) && inGas(k, c.pos, 0.5)) return k.pos;
+        // About half of them notice a banger or gas can in time
+        for (const n of nades) if (n.kind !== 'smoke' && n.kind !== 'water' && n.by.team !== c.team && n.age > 0.45 && (Math.round(n.by.seed * 3 + n.by.nades[n.kind]) + c.seed) % 2 && flatDist(n.pos, c.pos) < 5.5) return n.pos;
+        return null;
+    }
     lob(kind, at) {
         const c = this.c, d = Math.max(flatDist(at, c.pos), 1), T = clamp(d / 11, 0.35, 1.4);
         const v = new V3((at.x - c.pos.x) / T, (at.y + 0.2 - c.pos.y - 1.5) / T + NADE_G * T / 2, (at.z - c.pos.z) / T);
@@ -3318,6 +3663,8 @@ class Bot {
             this.crouchOk = hasLOS(new V3(c.pos.x, c.pos.y + EYE_CROUCH, c.pos.z), best.pos, lerp(1.3, 1.05, best.crouchT));
             this.lastKnown.copy(best.pos); this.lastKnownT = gameTime;
             if (player && c.team === player.team) best.spottedAt = gameTime;
+            const wd = c.pos.distanceTo(best.pos);
+            if (c.nades.water > 0 && this.reactT <= 0 && wd > 4 && wd < 13 && Math.random() < P.nade * 0.5) this.lob('water', best.pos.clone().addScaledVector(best.vel, wd / 11).setY(best.pos.y + 0.8));
             if (this.run === 'cover') return;
             if (bag.carrier === c) { this.headHome(); return; }
             if (gameTime > this.coverNext && (c.hp < RULES.maxHp * 0.38 || (c.weapons[c.weapon].mag === 0 && c.pos.distanceTo(best.pos) > 5))) { this.takeCover(best); if (this.run) return; }
@@ -3331,9 +3678,10 @@ class Bot {
         if (bag.carrier === c) { this.headHome(); return; }
         // Lost sight of them: flush the spot with a banger before pushing
         const lost = gameTime - this.lastKnownT, ld = flatDist(this.lastKnown, c.pos);
-        if (c.nades.bang > 0 && lost > 0.5 && lost < 4 && ld > 7 && ld < 20 && gameTime > nadeNext[c.team] && Math.random() < P.nade) {
+        const flush = c.nades.gas > 0 && (c.nades.bang <= 0 || Math.random() < 0.45) ? 'gas' : 'bang';
+        if (c.nades[flush] > 0 && lost > 0.5 && lost < 4 && ld > 7 && ld < 20 && gameTime > nadeNext[c.team] && Math.random() < P.nade) {
             nadeNext[c.team] = gameTime + 9;
-            if (this.lob('bang', this.lastKnown)) say(c, 'bang');
+            if (this.lob(flush, this.lastKnown)) say(c, flush);
         }
         // No visible enemy: arrest the downed, revive teammates, or go hunting
         let enemyDown = null, ed = 40, friendDown = null, fd = 40;
@@ -3447,6 +3795,11 @@ class Bot {
                 if (!t) faceYaw = Math.atan2(-(this.lastKnown.x - c.pos.x), -(this.lastKnown.z - c.pos.z));
             }
         }
+        const away = this.danger();
+        if (away) { // out of the gas, or away from something about to go off
+            const dx = c.pos.x - away.x, dz = c.pos.z - away.z, d = Math.hypot(dx, dz) || 1;
+            out.mx = dx / d; out.mz = dz / d; out.speed = 6; out.crouch = out.holdE = false;
+        }
         if (this.unstickT > 0) { this.unstickT -= dt; out.mx = this.unstick.x; out.mz = this.unstick.z; out.speed = 4.5; }
         if (faceYaw !== null) {
             const rate = P.turn * dt * (t ? 1 : 0.8);
@@ -3493,7 +3846,7 @@ class Bot {
 // ==========================================================================
 const keys = new Set();
 const look = { yaw: 0, pitch: 0, dx: 0, dy: 0, lastDx: 0, lastDy: 0 };
-const input = { fire: false, firePressed: false, ads: false, jump: false, interact: false, joyX: 0, joyY: 0, sprint: false };
+const input = { fire: false, firePressed: false, ads: false, jump: false, interact: false, nade: false, joyX: 0, joyY: 0, sprint: false };
 let pointerLocked = false, everLocked = false, lockFailed = false, scoreboardOpen = false;
 let crouchToggle = false;
 
@@ -3510,7 +3863,8 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Digit2' && player) switchWeapon(player, 'shotgun');
     if (e.code === 'Digit3' && player) switchWeapon(player, 'pistol');
     if (e.code === 'KeyQ' && player) cycleWeapon();
-    if (e.code === 'KeyG') playerThrow('bang');
+    if (e.code === 'KeyG' && gameState === 'playing') input.nade = true;
+    if (e.code === 'KeyT' && player) cycleNade();
     if (e.code === 'KeyH') playerThrow('smoke');
     if (e.code === 'KeyF' && player && gameState === 'playing') meleeAttack(player);
     if (e.code === 'KeyV') toggleView();
@@ -3518,9 +3872,17 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
     keys.delete(e.code);
+    if (e.code === 'KeyG') input.nade = false;
     if (e.code === 'Tab') { scoreboardOpen = false; hud.scoreboard(false); }
 });
-addEventListener('blur', () => { keys.clear(); input.fire = input.ads = false; });
+const dropAim = () => { input.nade = false; if (player) player.aimNade = false; }; // put it away without throwing
+addEventListener('blur', () => { keys.clear(); input.fire = input.ads = false; dropAim(); });
+addEventListener('wheel', (e) => { // wheel changes gun, or throwable while one is in hand
+    if (gameState !== 'playing' || !player || Math.abs(e.deltaY) < 4 || performance.now() - wheelAt < 130) return;
+    wheelAt = performance.now();
+    if (player.aimNade) cycleNade(); else cycleWeapon();
+}, { passive: true });
+let wheelAt = 0;
 function cycleWeapon() {
     const i = WEAPON_ORDER.indexOf(player.weapon);
     switchWeapon(player, WEAPON_ORDER[(i + 1) % WEAPON_ORDER.length]);
@@ -3611,8 +3973,12 @@ function setupTouch() {
     tap('tCrouch', () => { crouchToggle = !crouchToggle; });
     tap('tReload', () => player && startReload(player));
     tap('tSwap', () => player && cycleWeapon());
-    tap('tBang', () => playerThrow('bang'));
-    tap('tSmoke', () => playerThrow('smoke'));
+    const nb = $('tBang'); // hold to aim (drag to look around), let go to throw
+    nb.addEventListener('pointerdown', (e) => { e.preventDefault(); SFX.init(); input.nade = true; lookStart(e, nb); });
+    nb.addEventListener('pointermove', lookMove);
+    nb.addEventListener('pointerup', (e) => { input.nade = false; lookEnd(e); });
+    nb.addEventListener('pointercancel', (e) => { dropAim(); lookEnd(e); });
+    tap('tSmoke', () => player && cycleNade());
     tap('tMelee', () => player && gameState === 'playing' && meleeAttack(player));
     tap('tView', toggleView);
     tap('tPause', pauseGame);
@@ -3637,6 +4003,8 @@ nightHooks.push(() => { // light the first-person arms like the world around the
 const vmRoot = new THREE.Group(); vmScene.add(vmRoot);
 const vmFlash = new THREE.Sprite(flashMat.clone()); vmFlash.visible = false; vmScene.add(vmFlash);
 let vmWeapons = {};
+const vmNade = new THREE.Group(); vmNade.visible = false; vmScene.add(vmNade);
+let vmNadeItems = {}, vmNadeKind = 'bang';
 const VM_HIP = new V3(0.17, -0.2, -0.58), VM_ADS = new V3(0, -0.122, -0.45);
 function buildViewmodel(colors) {
     vmRoot.traverse((o) => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
@@ -3665,6 +4033,9 @@ function buildViewmodel(colors) {
         B.add(g, G1.sph, colors.hand, handMat, at.x - side * 0.004, at.y - 0.004, at.z - 0.03, 0.034, 0.03, 0.026);     // fingers round the grip
         B.add(g, G1.sph, colors.hand, handMat, at.x - side * 0.03, at.y + 0.022, at.z - 0.012, 0.014, 0.03, 0.014, 0.4); // thumb
     };
+    vmNade.clear(); vmNadeItems = {};
+    if (fpArm) placeArm(vmNade, new V3(), handFrame(new V3(0.45, 0.45, -1), new V3(0.1, 1, -0.25), 1));
+    for (const k of NADE_ORDER) { const o = vmNadeItems[k] = nadeModel(k, player.team); o.rotation.set(-0.25, 0.3, -0.1); vmNade.add(o); }
     for (const k of WEAPON_ORDER) {
         const g = new THREE.Group(), B = new PartBaker();
         const gun = buildGun(k);
@@ -3719,7 +4090,15 @@ function updateViewmodel(dt, c) {
     if (c.switchT > 0) vmRoot.position.y -= c.switchT * 0.5;
     if (c.sprinting) { rx -= 0.25; rz += 0.3; vmRoot.position.x -= 0.03; }
     if (c.interact) vmRoot.position.y -= 0.25;
-    if (c.throwT > 0) vmRoot.position.y -= Math.sin((c.throwT / 0.5) * Math.PI) * 0.22;
+    // Gun drops aside while the left hand winds up, then swings through
+    vmState.hold = clamp((vmState.hold || 0) + (c.aimNade || c.throwT > 0.2 ? dt : -dt) * 6, 0, 1);
+    vmRoot.position.y -= vmState.hold * 0.13; vmRoot.position.x += vmState.hold * 0.07; rx -= vmState.hold * 0.25;
+    if (c.aimNade) vmNadeKind = c.nade;
+    const sw = c.throwT > 0 ? 1 - c.throwT / 0.5 : 0;
+    vmNade.visible = vmState.hold > 0.02;
+    for (const k of NADE_ORDER) if (vmNadeItems[k]) vmNadeItems[k].visible = k === vmNadeKind && sw <= 0;
+    vmNade.position.set(-0.2 + sw * 0.16, -0.36 + vmState.hold * 0.22 + Math.sin(sw * Math.PI) * 0.1 - sw * 0.12 + Math.sin(gameTime * 2) * 0.003, -0.5 - Math.sin(sw * Math.PI) * 0.22);
+    vmNade.rotation.set(c.aimNade ? 0.3 : 0.3 - sw * 1.3, 0, 0);
     const swing = clamp((c.meleeT - MELEE.interval + 0.35) / 0.35, 0, 1), jab = Math.sin(swing * Math.PI);
     vmRoot.position.z -= jab * 0.22; vmRoot.position.x -= jab * 0.1; rz += jab * 0.7;
     vmRoot.position.y -= camState.dip * 0.5;
@@ -3763,7 +4142,7 @@ function updatePlayer(dt) {
     if (frozen) f = r = 0;
     const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
     const wx = -sin * f + cos * r, wz = -cos * f - sin * r;
-    c.ads = input.ads && c.state === 'active' && c.reloadT <= 0;
+    c.ads = input.ads && c.state === 'active' && c.reloadT <= 0 && !c.aimNade;
     const sprintKey = keys.has('ShiftLeft') || keys.has('ShiftRight') || input.sprint;
     // Crouch while sprinting: slide
     c.slideCool -= dt;
@@ -3774,7 +4153,7 @@ function updatePlayer(dt) {
     if (c.slideT > 0) { c.slideT -= dt; if (!c.grounded && c.slideT < 0.5 || input.jump) c.slideT = 0; }
     if ((sprintKey && f > 0.5 && c.slideT <= 0) || (input.jump && !frozen)) crouchToggle = false; // sprinting or jumping stands you up
     if (c.state === 'active' && crouchToggle !== c.crouch) setCrouch(c, crouchToggle);
-    c.sprinting = c.state === 'active' && sprintKey && f > 0.5 && !c.ads && !input.fire && !c.interact && !c.crouch && !c.winded && c.throwT <= 0;
+    c.sprinting = c.state === 'active' && sprintKey && f > 0.5 && !c.ads && !input.fire && !c.interact && !c.crouch && !c.winded && c.throwT <= 0 && !c.aimNade;
     if (c.sprinting && c.speedXZ > 3) {
         c.staminaWait = STAMINA.wait;
         if (c.adrenaline <= 0) c.stamina = Math.max(0, c.stamina - dt / STAMINA.run * (bag.carrier === c ? 1.4 : 1));
@@ -3796,12 +4175,16 @@ function updatePlayer(dt) {
 }
 function playerWeapon(dt) {
     const c = player;
-    if (c.state !== 'active' || gameState !== 'playing') { input.firePressed = false; return; }
+    if (c.state !== 'active' || gameState !== 'playing') { input.firePressed = false; dropAim(); return; }
+    if (input.nade && input.firePressed) { dropAim(); input.firePressed = false; c.cool = Math.max(c.cool, 0.25); } // fire puts it away
+    if (c.aimNade && !input.nade) { c.aimNade = false; playerThrow(c.nade, input.ads); }
+    else if (input.nade && c.nades[c.nade] > 0) c.aimNade = !c.interact && !c.mantle && c.throwT <= 0;
+    else if (input.nade) { input.nade = false; SFX.click(); }
     updateInteract(c, keys.has('KeyE') || input.interact, dt);
     const W = WEAPONS[c.weapon], st = c.weapons[c.weapon];
     const wantFire = W.auto ? input.fire : input.firePressed;
     if (input.firePressed && W.shells && c.reloadT > 0 && st.mag > 0) c.reloadT = 0;
-    if (wantFire && canFire(c) && !c.sprinting) {
+    if (wantFire && canFire(c) && !c.sprinting && !c.aimNade) {
         if (st.mag <= 0) { startReload(c); SFX.click(); }
         else {
             const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -3844,8 +4227,9 @@ function updateCamera(dt) {
     camState.shake = Math.max(0, camState.shake - dt * 2.6); camState.blind = Math.max(0, camState.blind - dt * 0.6);
     const wantRoll = view === 'fps' ? -(camState.strafe || 0) * 0.014 + (c.slideT > 0 ? 0.05 : 0) : 0;
     camState.roll = lerp(camState.roll, wantRoll, 1 - Math.exp(-9 * dt));
+    const wob = Math.min(1, c.choke) * 0.014; // coughing
     const sh = camState.shake * camState.shake * 0.012;
-    camera.rotation.set(look.pitch + camState.kickPitch + Math.sin(gameTime * 71) * sh, look.yaw + Math.sin(gameTime * 57) * sh, camState.roll, 'YXZ');
+    camera.rotation.set(look.pitch + camState.kickPitch + Math.sin(gameTime * 71) * sh + Math.sin(gameTime * 2.3) * wob, look.yaw + Math.sin(gameTime * 57) * sh + Math.sin(gameTime * 1.7) * wob, camState.roll, 'YXZ');
     const W = WEAPONS[c.weapon];
     const wantFov = c.ads ? (view === 'fps' ? W.fov : 60) : c.slideT > 0 ? 84 : c.sprinting ? 80 : 75;
     camState.fov = lerp(camState.fov, wantFov, 1 - Math.exp(-12 * dt));
@@ -3892,18 +4276,111 @@ function gait(keys, ph) {
     const [p0, v0] = keys[i - 1], [p1, v1] = keys[i], t = (ph - p0) / (p1 - p0);
     return lerp(v0, v1, t * t * (3 - 2 * t)) * Math.PI / 180;
 }
+// ---------- How each side goes down ----------
+// Police drop to one knee, gun lowered, hand on the wound or the radio, and hold up a palm at anyone closing in.
+// Thieves land on their backside, lose the gun and some cash, and only raise their hands when police get close.
+// Once arrested, both kneel with their hands behind their back.
+const GUN_LOW = 0.75; // how far a downed officer's arms are pitched down; poses for the left arm undo it
+const DOWN_LEGS = { // [hip, knee, ankle] for right and left leg
+    kneel: [[0.05, 1.55, 0.45], [-1.5, 1.5, 0]],
+    sit: [[-1.45, 0.15, -0.1], [-2.25, 1.75, 0.5]],
+    held: [[0, 1.55, 0.45], [0, 1.55, 0.45]],
+};
+const DOWN_Y = { kneel: DOWN_HIP_Y, sit: 0.16, held: DOWN_HIP_Y };
+const downPoses = {};
+function downPosesFor(skinned) {
+    if (downPoses[skinned]) return downPoses[skinned];
+    const arm = (i, at, f, thumb, pitch = 0) => {
+        const v = (a) => new V3(...a).applyAxisAngle(new V3(1, 0, 0), -pitch), side = i ? 1 : -1;
+        return skinned ? poseArm(i, v(at), handFrame(v(f), v(thumb), side)) : solveArm(new V3(0.2 * side, 0, 0), v(at), new V3(side, -1, -0.4).normalize());
+    };
+    return downPoses[skinned] = {
+        wound: arm(1, [0.0, -0.33, 0.19], [-1, -0.15, 0.1], [0, 1, 0], GUN_LOW),
+        radio: arm(1, [0.12, -0.07, 0.17], [-0.5, 0.85, 0], [0.85, 0.5, 0], GUN_LOW),
+        halt: arm(1, [0.16, 0.0, 0.5], [0, 1, 0], [-1, 0, 0], GUN_LOW),
+        belly: arm(1, [0.0, -0.33, 0.19], [-1, -0.15, 0.1], [0, 1, 0]),
+        brace: arm(0, [-0.36, -0.44, -0.24], [-0.3, -0.2, -1], [-1, 0, 0]),
+        behind: [arm(0, [-0.04, -0.42, -0.2], [0.3, -1, 0], [1, 0.3, 0]), arm(1, [0.04, -0.42, -0.2], [-0.3, -1, 0], [-1, 0.3, 0])],
+    };
+}
+const mixPose = (to, from, k) => { to.forEach((q, i) => { if (from[i]) q.slerp(from[i], k); }); return to; };
+function clearDrop(a) { if (a.dropped) { scene.remove(a.dropped); a.dropped = null; } }
+function updateDowned(c, dt) {
+    const a = c.anim, down = c.state === 'downed', held = c.state === 'arrested';
+    a.held2 = clamp((a.held2 || 0) + (held ? dt : -dt) * 4, 0, 1);
+    a.nearT = (a.nearT || 0) - dt;
+    if (a.nearT <= 0) {
+        a.nearT = 0.2;
+        const was = a.near;
+        a.near = down && a.down > 0.9 && chars.some((o) => o.team !== c.team && o.state === 'active' && (o.interact === c || flatDist(o.pos, c.pos) < (c.team === THIEF ? 7 : 4.5)) && Math.abs(o.pos.y - c.pos.y) < 2);
+        if (a.near && !was && gameTime > (a.pleadAt || 0) && camera.position.distanceTo(c.pos) < 25) {
+            a.pleadAt = gameTime + 6;
+            floatText(new V3(c.pos.x, c.pos.y + 1.45, c.pos.z), pick(c.team === THIEF ? ['Abeg, no vex!', 'I don surrender!', 'Oga, na mistake!'] : ['Stay back!', 'Backup dey come!', 'You no fit!']), '#fff');
+        }
+    }
+    a.give = clamp((a.give || 0) + (a.near ? dt : -dt) * 3.5, 0, 1);
+    // The gun leaves a thief's hands when they land, and an officer's when they are tied up
+    const lose = held || (down && c.team === THIEF && a.down > 0.45);
+    if (lose && !a.dropped) {
+        const g = a.dropped = c.model.guns[c.weapon].clone(), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
+        g.visible = true; g.position.set(c.pos.x - sn * 0.55 + cs * 0.6, c.pos.y + 0.7, c.pos.z - cs * 0.55 - sn * 0.6);
+        g.rotation.set(0, c.yaw + 1.1, Math.PI / 2, 'YXZ');
+        a.dropV = 0; a.dropY = c.pos.y + 0.04; scene.add(g);
+    } else if (!down && !held) clearDrop(a);
+    if (a.dropped && a.dropped.position.y > a.dropY) {
+        a.dropV -= 12 * dt; a.dropped.position.y = Math.max(a.dropY, a.dropped.position.y + a.dropV * dt);
+        if (a.dropped.position.y === a.dropY) SFX.clink(a.dropped.position);
+    }
+    if (down && !a.landed && a.down > 0.8) {
+        a.landed = true;
+        for (let i = 0; i < 4; i++) puff(_iv.set(c.pos.x + rand(-0.4, 0.4), c.pos.y + 0.12, c.pos.z + rand(-0.4, 0.4)), 0xb9a78c, rand(0.5, 0.9), rand(0.4, 0.7));
+        SFX.thud(c.pos);
+        if (c.team === THIEF) spillCash(c.pos);
+    }
+    if (!down) a.landed = false;
+}
+// Naira notes that flutter down when a thief is dropped
+const cashTex = makeTex(128, 64, (g, w, h) => {
+    g.fillStyle = '#3f8f5b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9f2dd'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#d9f2dd'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 34px Arial'; g.fillText('₦', w / 2, h / 2 + 2);
+}, false);
+const cashMesh = instanced(new THREE.PlaneGeometry(0.17, 0.085), new THREE.MeshStandardMaterial({ map: cashTex, side: THREE.DoubleSide, roughness: 0.9 }), 40);
+const cash = Array.from({ length: 40 }, () => ({ p: new V3(), v: new V3(), t: 0, s: 0 }));
+let cashIdx = 0;
+function spillCash(pos) {
+    for (let i = 0; i < 8; i++) {
+        const n = cash[cashIdx++ % cash.length];
+        n.p.set(pos.x, pos.y + 0.7, pos.z); n.v.set(rand(-1.5, 1.5), rand(1.5, 3), rand(-1.5, 1.5)); n.t = 9; n.s = rand(0, 6); n.floor = pos.y + 0.03 + i * 0.002;
+    }
+}
+function updateCash(dt) {
+    let any = false;
+    cash.forEach((n, i) => {
+        if (n.t <= 0) return;
+        any = true; n.t -= dt;
+        const air = n.p.y > n.floor;
+        if (air) { n.v.y = Math.max(-0.9, n.v.y - 7 * dt); n.v.x *= 1 - dt; n.v.z *= 1 - dt; n.p.addScaledVector(n.v, dt); n.p.y = Math.max(n.floor, n.p.y); n.s += dt * 5; }
+        _iq.setFromEuler(_ce.set(air ? Math.sin(n.s) * 1.2 - 1.57 : -1.57, n.s, 0, 'YXZ'));
+        cashMesh.setMatrixAt(i, _im.compose(n.p, _iq, _is.setScalar(n.t > 0 ? Math.min(1, n.t * 2) : 0)));
+    });
+    if (any) cashMesh.instanceMatrix.needsUpdate = true;
+}
 function animateChar(c, dt) {
+    updateDowned(c, dt);
     const m = c.model, a = c.anim;
-    a.down = clamp(a.down + (c.state === 'downed' ? dt : -dt) * 4, 0, 1);
+    const out = c.state === 'downed' || c.state === 'arrested', police = c.team === POLICE;
+    a.down = clamp(a.down + (out ? dt * 2.3 : -dt * 3), 0, 1);
     a.crouch = clamp(a.crouch + (c.crouch && c.state === 'active' ? dt : -dt) * 7, 0, 1);
     a.air = clamp(a.air + (c.state === 'active' && (!c.grounded || c.mantle) ? dt : -dt) * 6, 0, 1);
     a.sprint = clamp(a.sprint + (c.sprinting ? dt : -dt) * 5, 0, 1);
     a.flinch = Math.max(0, a.flinch - dt * 5);
-    const d = a.down, cr = a.crouch * (1 - d), air = a.air * (1 - d);
+    // The hit knocks them back first, then the legs go
+    const reel = out ? Math.sin(a.down * Math.PI) : 0, d = a.down * a.down * (3 - 2 * a.down), h2 = a.held2, style = police ? 'kneel' : 'sit';
+    const cr = a.crouch * (1 - d), air = a.air * (1 - d);
     m.root.position.copy(c.pos);
     m.root.rotation.y = c.yaw + Math.PI;
     const hide = c.isPlayer && activeView() === 'fps' && c.state !== 'arrested';
-    m.root.visible = c.state !== 'arrested' && !hide;
+    m.root.visible = !hide && !(c.state === 'arrested' && c.respawnTimer < 0.25);
     // Locomotion in the character's own frame, so strafing and backpedalling read correctly
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
     const vf = -c.vel.x * sn - c.vel.z * cs, vs = c.vel.x * cs - c.vel.z * sn, vlen = Math.hypot(vf, vs) || 1;
@@ -3934,14 +4411,17 @@ function animateChar(c, dt) {
         tx = lerp(tx, i ? -0.3 : -0.65, air); kx = lerp(kx, i ? 0.7 : 1.2, air); ax = lerp(ax, -0.3, air);
         tx = lerp(tx, -0.95 + (sw * 0.32 * go) + (i ? 0.12 : -0.12) * still, cr); kx = lerp(kx, 1.78 + lift * 0.35 * go, cr); ax = lerp(ax, -0.83 - sw * 0.2 * go, cr);
         tx = lerp(tx, i ? -0.55 : -1.35, sl); kx = lerp(kx, i ? 2.0 : 0.2, sl); ax = lerp(ax, i ? 0.4 : 0.1, sl);
-        tx = lerp(tx, 0, d); kx = lerp(kx, 1.55, d); ax = lerp(ax, 0.45, d);
+        if (d > 0) {
+            const A = DOWN_LEGS[style][i], B = DOWN_LEGS.held[i], push = police ? sw * 0.12 : sw * 0.25 * (i ? 1 : 0.3), k = Math.min(1, speed);
+            tx = lerp(tx, lerp(A[0] + push * k, B[0], h2), d); kx = lerp(kx, lerp(A[1] - push * k, B[1], h2), d); ax = lerp(ax, lerp(A[2], B[2], h2), d);
+        }
         leg.rotation.set(tx, ((i ? -0.30 : 0.22) * still + (i ? -0.08 : 0.08) * go) * (1 - d), (i ? 0.07 * still + 0.02 : -0.07 * still - 0.02) * (1 - d));
         knee.rotation.x = kx;
         ankle.rotation.x = ax;
     });
     // Hips ride at whatever height plants the lower foot, plus a small flight phase when running
     const bounce = Math.max(0, Math.sin(a.phase * 2 - 0.9)) * 0.045 * run * go;
-    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), lerp(CROUCH_HIP_Y, 0.36, sl), cr), DOWN_HIP_Y, d);
+    m.hips.position.y = lerp(lerp(lerp(Math.min(reach + 0.03, HIP_Y) + bounce, HIP_Y - 0.06, air), lerp(CROUCH_HIP_Y, 0.36, sl), cr), lerp(DOWN_Y[style], DOWN_Y.held, h2), d);
     const stride = Math.sin(a.phase) * lerp(0.07, 0.13, run) * go;
     m.hips.rotation.set(0, a.turn + stride + (m.blade || 0) * 0.45 * still * (1 - d), Math.cos(a.phase) * 0.035 * go);
     const pitch = c.pitch * (1 - d);
@@ -3950,12 +4430,16 @@ function animateChar(c, dt) {
     // The spine takes only a little of the aim pitch (less when crouched) so the head stays inside the hitbox
     const spinePitch = clamp(-pitch * 0.4, -0.3, 0.3) * (1 - 0.7 * cr);
     const blade = (m.blade || 0) * (1 - d);
-    m.spine.rotation.set(spinePitch + lean + breathe, blade - m.hips.rotation.y - stride * 0.6, -m.hips.rotation.z - vs * 0.012 * go);
-    m.head.rotation.set(-pitch * 0.3 - lean * 0.7, -blade + stride * 0.6, 0);
+    const hurt = Math.sin(gameTime * 3.4 + c.seed) * 0.035 * d; // laboured breathing
+    const slump = d * lerp(police ? 0.34 - a.give * 0.16 : -0.3 + a.give * 0.22, 0.3, h2) - reel * 0.45;
+    m.spine.rotation.set(spinePitch + lean + breathe + slump + hurt, blade - m.hips.rotation.y - stride * 0.6, -m.hips.rotation.z - vs * 0.012 * go);
+    const bow = d * lerp(police ? 0.28 - a.give * 0.5 : 0.45 - a.give * 0.5, 0.5, h2) - reel * 0.3;
+    m.head.rotation.set(-pitch * 0.3 - lean * 0.7 + bow, -blade + stride * 0.6, d * (1 - a.give) * (1 - h2) * (police ? 0 : 0.18));
     // Arms carry the rest of the aim pitch; sprinting carries the gun low, reloading dips it
     let armX = -pitch - spinePitch - (cr * 0.22 + air * 0.1) + sl * 0.6 + a.sprint * 0.55 + Math.sin(a.phase * 2) * 0.022 * go;
     armX -= 0.10 * Math.exp(-Math.max(0, gameTime - c.lastShotAt) * 16); // recoil
     let armZ = 0;
+    armX = lerp(armX, police ? GUN_LOW * (1 - h2) : 0, d) + reel * 0.15;
     if (c.throwT > 0) armX -= Math.sin((c.throwT / 0.5) * Math.PI) * 0.8;
     const jab = Math.sin(clamp((c.meleeT - MELEE.interval + 0.35) / 0.35, 0, 1) * Math.PI);
     armX -= jab * 0.35; armZ += jab * 0.5;
@@ -3963,13 +4447,33 @@ function animateChar(c, dt) {
     m.arms.rotation.set(armX, 0, armZ);
     if (blade) m.arms.quaternion.premultiply(_bq.setFromAxisAngle(_up, -blade)).multiply(_bq.setFromAxisAngle(_up, blade)); // pitch about the aim, not the torso
     const pose = m.aimPose[c.weapon];
+    a.wind = clamp((a.wind || 0) + (c.aimNade || c.throwT > 0.38 ? dt : -dt) * 7, 0, 1);
+    const P = d > 0 && downPosesFor(!!m.upPose);
+    if (c.isPlayer) { // show what's in hand in third person
+        const want = c.aimNade ? c.nade : null;
+        if (want !== a.held) { if (a.heldObj) a.heldObj.removeFromParent(); a.held = want; a.heldObj = want && nadeModel(want, c.team); }
+        if (a.heldObj && !a.heldObj.parent) scene.add(a.heldObj);
+        if (a.heldObj) {
+            const s0 = m.shoulders[1], at = s0.hand || s0.el;
+            at.updateWorldMatrix(true, false);
+            a.heldObj.position.set(0, s0.hand ? -0.09 : -0.32, 0.03).applyMatrix4(at.matrixWorld);
+            a.heldObj.visible = m.root.visible;
+        }
+    }
     m.shoulders.forEach(({ sh, el, hand }, i) => {
-        const up = m.upPose ? m.upPose[i] : [ARMS_UP[i], ELBOW_UP];
-        sh.quaternion.slerpQuaternions(pose[i][0], up[0], d);
-        el.quaternion.slerpQuaternions(pose[i][1], up[1], d);
-        if (hand) hand.quaternion.slerpQuaternions(pose[i][2], up[2], d);
+        const up = m.upPose ? m.upPose[i] : [ARMS_UP[i], ELBOW_UP], q = [sh.quaternion, el.quaternion];
+        if (hand) q.push(hand.quaternion);
+        q.forEach((o, n) => { if (pose[i][n]) o.copy(pose[i][n]); });
+        if (i && a.wind > 0) mixPose(q, up, a.wind * 0.85); // left arm winds up to throw
+        if (!P) return;
+        if (police) {
+            // Hand on the wound, now and then up to the radio; palm out at anyone who comes close
+            const call = clamp(Math.sin(gameTime * 1.1 + c.seed) * 4 - 1.5, 0, 1);
+            if (i) { mixPose(q, P.wound, d); mixPose(q, P.radio, d * call); mixPose(q, P.halt, d * a.give); }
+        } else { mixPose(q, i ? P.belly : P.brace, d); mixPose(q, up, d * a.give); }
+        mixPose(q, P.behind[i], d * h2);
     });
-    for (const k of WEAPON_ORDER) m.guns[k].visible = k === c.weapon && d < 0.5;
+    for (const k of WEAPON_ORDER) m.guns[k].visible = k === c.weapon && !a.dropped;
     // Down marker: teammates see REVIVE through walls, enemies see ARREST
     const showTag = c.state === 'downed' && player && c !== player;
     if (showTag) {
@@ -4069,12 +4573,17 @@ const hud = {
         $('hptext').textContent = (c.shield > 0 ? 'SPAWN SHIELD' : baseSafe(c) ? `${hp} HP · SAFE IN BASE` : `${hp} / ${RULES.maxHp} HP`) + stance;
         $('stamfill').style.width = c.stamina * 100 + '%';
         $('stamfill').style.background = c.adrenaline > 0 ? '#4ade80' : c.winded ? '#ef4444' : '#fde68a';
-        $('nBang').textContent = `G 💥 ${c.nades.bang}`; $('nBang').className = c.nades.bang ? '' : 'none';
-        $('nSmoke').textContent = `H 💨 ${c.nades.smoke}`; $('nSmoke').className = c.nades.smoke ? '' : 'none';
-        if (IS_TOUCH) { $('tBang').style.opacity = c.nades.bang ? 1 : 0.35; $('tSmoke').style.opacity = c.nades.smoke ? 1 : 0.35; }
+        const nk = c.nade + NADE_ORDER.map((k) => c.nades[k]).join() + c.team;
+        if (nk !== this.nadeKey) {
+            this.nadeKey = nk;
+            $('nades').innerHTML = `<span class="nm">[G] ${NADE_INFO[c.nade].name[c.team]}</span>` + NADE_ORDER.map((k) => `<span class="${k === c.nade ? 'on' : ''}${c.nades[k] ? '' : ' none'}">${NADE_INFO[k].icon} ${c.nades[k]}</span>`).join('');
+            if (IS_TOUCH) { $('tBang').textContent = `${NADE_INFO[c.nade].icon}${c.nades[c.nade]}`; $('tBang').style.opacity = c.nades[c.nade] ? 1 : 0.35; }
+        }
+        $('choke').style.opacity = Math.min(1, c.choke) * 0.42;
+        $('choke').style.background = c.team === POLICE ? '#b4531a' : '#aab36a';
         $('blind').style.opacity = clamp(camState.blind, 0, 1);
         let haze = 0;
-        for (const k of cloudPool) if (k.on) haze = Math.max(haze, k.mat.opacity * clamp((SMOKE_R - camera.position.distanceTo(k.pos)) / 1.5, 0, 0.75));
+        for (const k of cloudPool) if (k.on && k.kind === 'smoke') haze = Math.max(haze, k.mat.opacity * clamp((SMOKE_R - camera.position.distanceTo(k.pos)) / 1.5, 0, 0.75));
         $('haze').style.opacity = haze;
         const ob = $('objective'), bc = bag.carrier;
         ob.classList.toggle('hidden', bag.state === 'none' || (IS_TOUCH && this.bigT > 0));
@@ -4089,7 +4598,7 @@ const hud = {
         const ch = $('crosshair');
         const gapPx = 4 + currentSpread(c) * (innerHeight / 2) / Math.tan(camera.fov * Math.PI / 360);
         ch.style.setProperty('--gap', Math.min(gapPx, 90).toFixed(1) + 'px');
-        ch.style.opacity = c.state === 'active' && !c.sprinting ? (c.ads && activeView() === 'fps' ? 0.35 : 1) : 0;
+        ch.style.opacity = c.state === 'active' && !c.sprinting ? (c.aimNade ? 0 : c.ads && activeView() === 'fps' ? 0.35 : 1) : 0;
         // Is the crosshair on an enemy?
         let onEnemy = false;
         if (c.state === 'active') {
@@ -4149,6 +4658,8 @@ const hud = {
             mmg.fillStyle = c.state === 'downed' ? '#fde68a' : TEAMS[c.team].dot;
             mmg.beginPath(); mmg.arc(px(c.pos.x), pz(c.pos.z), c.state === 'downed' ? 2.5 : 3, 0, Math.PI * 2); mmg.fill();
         }
+        mmg.fillStyle = '#7dd3fc';
+        for (const s of supplies) if (s.t <= 0) mmg.fillRect(px(s.pos.x) - 1.5, pz(s.pos.z) - 1.5, 3, 3);
         if (bag.state !== 'none') { mmg.fillStyle = '#fde047'; mmg.strokeStyle = '#000'; mmg.fillRect(px(bag.pos.x) - 3, pz(bag.pos.z) - 3, 6, 6); mmg.strokeRect(px(bag.pos.x) - 3, pz(bag.pos.z) - 3, 6, 6); }
         const x = px(player.pos.x), z = pz(player.pos.z);
         mmg.save(); mmg.translate(x, z); mmg.rotate(-player.yaw);
@@ -4215,7 +4726,7 @@ function pauseGame() {
     if (gameState !== 'playing' && gameState !== 'countdown') return;
     pausedFrom = gameState;
     gameState = 'paused';
-    input.fire = input.ads = false; keys.clear();
+    input.fire = input.ads = false; keys.clear(); dropAim();
     $('pause').classList.remove('hidden');
     if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -4230,9 +4741,11 @@ function clearMatch() {
     chars.length = 0;
     for (const f of fx) { f.obj.visible = false; if (f.dispose) scene.remove(f.obj); }
     fx.length = 0;
-    for (const n of nades) scene.remove(n.mesh);
+    for (const n of nades) removeNade(n);
     nades.length = 0;
     for (const c of cloudPool) { c.on = false; c.g.visible = false; }
+    for (const s of supplies) s.t = 0;
+    arcDots.visible = arcRing.visible = false;
     resetBag(BAG.first);
 }
 function toMenu() {
@@ -4265,7 +4778,7 @@ function endMatch() {
 }
 
 function setupMenu() {
-    const segs = { segDiff: 'difficulty', segView: 'view', segQuality: 'quality', segTime: 'time' };
+    const segs = { segDiff: 'difficulty', segView: 'view', segQuality: 'quality', segTime: 'time', segAds: 'ads' };
     const paint = () => {
         for (const [id, key] of Object.entries(segs)) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === settings[key]);
         for (const b of document.querySelectorAll('.side')) b.classList.toggle('on', Number(b.dataset.team) === settings.team);
@@ -4277,6 +4790,7 @@ function setupMenu() {
             settings[key] = v; saveSettings(); paint();
             if (key === 'quality') { applyQuality(); setupComposer(); }
             if (key === 'time') applyTime();
+            if (key === 'ads') adBoards.forEach(showAd);
         });
     }
     for (const b of document.querySelectorAll('.side')) b.addEventListener('click', () => { settings.team = Number(b.dataset.team); saveSettings(); paint(); });
@@ -4284,13 +4798,15 @@ function setupMenu() {
     $('nameInput').addEventListener('input', (e) => { settings.name = e.target.value.trim().slice(0, 14) || 'Player'; saveSettings(); });
     $('sensInput').value = settings.sens;
     $('sensInput').addEventListener('input', (e) => { settings.sens = Number(e.target.value); saveSettings(); });
+    $('btnOffers').addEventListener('click', showOffers);
+    $('btnOffersClose').addEventListener('click', () => $('offers').classList.add('hidden'));
     $('btnPlay').addEventListener('click', startMatch);
     $('btnResume').addEventListener('click', resumeGame);
     $('btnRestart').addEventListener('click', startMatch);
     $('btnQuit').addEventListener('click', toMenu);
     $('btnAgain').addEventListener('click', startMatch);
     $('btnEndMenu').addEventListener('click', toMenu);
-    if (IS_TOUCH) $('controlsNote').innerHTML = 'Left thumb moves (push far up to sprint). Drag the right side to look. <b>FIRE</b> shoots and also aims while you drag. <b>JUMP</b> at a container or danfo to climb on it, <b>CROUCH</b> to steady your aim. <b>CROUCH</b> while sprinting slides. <b>BANG</b> blinds, <b>SMOKE</b> hides, <b>HIT</b> strikes up close. <b>HOLD</b> appears next to a downed player.';
+    if (IS_TOUCH) $('controlsNote').innerHTML = 'Left thumb moves (push far up to sprint). Drag the right side to look. <b>FIRE</b> shoots and also aims while you drag. <b>JUMP</b> at a container or danfo to climb on it, <b>CROUCH</b> to steady your aim. <b>CROUCH</b> while sprinting slides. Hold the <b>throwable</b> button to aim, let go to throw, and <b>NEXT</b> to change it. <b>HIT</b> strikes up close. <b>HOLD</b> appears next to a downed player.';
     paint();
 }
 
@@ -4331,7 +4847,8 @@ function update(dt) {
                 moveChar(c, o.mx, o.mz, o.speed * slowed(c) * (c.interact ? 0 : 1) * (c.crouch ? 0.55 : 1), o.jump, dt);
             } else if (c.state === 'downed') moveChar(c, 0, 0, 0, false, dt);
         }
-        if (gameState === 'playing') { updateNades(dt); updateBag(dt); }
+        if (gameState === 'playing') { updateNades(dt); updateBag(dt); updateSupplies(dt); }
+        drawArc();
         for (const c of chars) {
             c.stun = Math.max(0, c.stun - dt);
             c.shield = Math.max(0, c.shield - dt);
@@ -4363,6 +4880,7 @@ function update(dt) {
         if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); }
     }
     updateFx(dt);
+    updateAds(dt);
     skyUniforms.time.value += dt;
     const blink = Math.floor(performance.now() / 260) % 2, glow = 1 + nightLevel * 3;
     M.lightBlue.color.setRGB(0.15, 0.4, 1).multiplyScalar(blink ? glow : 0.25);
@@ -4434,13 +4952,15 @@ buildNav();
 applyTime();
 setupComposer();
 world.step();
+placeSupplies();
 drawMinimapBg();
 setupMenu();
+loadAds();
 if (IS_TOUCH) setupTouch();
 $('loading').classList.add('hidden');
 $('menu').classList.remove('hidden');
 gameState = 'menu';
-window.__oshodi = { bag, nades, cloudPool, throwNade, meleeAttack, playerThrow, camState, recoil, SFX, hasLOS, hud, scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
+window.__oshodi = { ads, adBoards, loadAds, readAdConfig, goDown, arrest, revive, supplies, NADES, arcRing, cycleNade, throwVelocity, bag, nades, cloudPool, throwNade, meleeAttack, playerThrow, camState, recoil, SFX, hasLOS, hud, scene, camera, setCrouch, applyTime, fire: (c, o, d) => fireWeapon(c, o, d, o), chars: () => chars, state: () => gameState, score, settings, startMatch, world, planRoute, navGrid, update, render, renderer, input, look, keys, clock: () => matchClock };
 step();
 </script>
 </body>
